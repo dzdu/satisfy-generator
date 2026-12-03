@@ -10,7 +10,7 @@
    ring at that moment. Gap layouts are repaired at init so that the gaps of a ring and of the next ring that rotates
    together with it (the neighbour, or the one after it when neighbours counter-rotate) never line up
    (separation >= both half-gaps + the ball's angular size + margin), which removes the "falls through all rings
-   in one go" bug. Optional durability: a ring also breaks after N hits. */
+   in one go" bug. Optional durability: a ring also breaks after N hits (shown as pips, no text — the engine draws no text at all). */
 (function (Z) {
 'use strict';
 const { W, H, CX, CY, TAU, D, rnd, rr, wrap, clamp, pal, palOpts, reflect, kick, pointHit, collideAll,
@@ -82,7 +82,7 @@ const E = {
         h = clamp(p.gap * D / 2, hmin, Math.max(hmin, hmax));
         if (hmin <= hmax || k === 1) break;
       }
-      const hp = hp0 ? Math.round(hp0 + (p.hpUp ? i * Math.max(1, hp0) * .5 : 0)) : 0;
+      const hp = hp0 ? Math.min(12, Math.round(hp0 + (p.hpUp ? i * Math.max(1, hp0) * .34 : 0))) : 0;
       const r = { i, R, rot: 0, w: 0, beta, alive: true, hp, hp0: hp, lastHit: -1, pulse: 0, bt: 0,
         c: pal(p.palette, n > 1 ? i / (n - 1) : .5), dir: mode === 'alt' && i % 2 ? -1 : 1 };
       setGaps(r, k, h, 0); S.rings.push(r);
@@ -328,8 +328,8 @@ const E = {
       }
       c.stroke();
     } else if (look === 'dashed') {
-      const seg = TAU * R / Math.max(8, Math.round(TAU * R / (16 + th * 2.2)));
-      c.setLineDash([seg * .6, seg * .4]); c.lineDashOffset = 0;
+      const seg = TAU * R / Math.max(8, Math.round(TAU * R / (22 + th * 2.4)));
+      c.setLineDash([seg * .74, seg * .26]); c.lineDashOffset = 0;
       c.strokeStyle = col; c.lineCap = 'butt'; c.lineWidth = th;
       for (const [a0, a1] of arcs) { c.beginPath(); c.arc(CX, CY, R, a0, a1); c.stroke(); }
       c.setLineDash([]);
@@ -360,17 +360,18 @@ const E = {
         this.drawRing(c, S, p, r, 1 - k, 1 + 2.5 * (1 - k), '#ffffff');
       }
     }
-    // durability numbers
+    // durability: no text — remaining hits are pips on the ring, and a worn ring gets darker
     if (S.rings.some(r => r.hp0 > 0)) {
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      const fs = clamp(S.th * .95, 18, 40);
-      c.font = `800 ${Math.round(fs)}px Manrope, system-ui, sans-serif`;
+      const thick = S.th >= 12, pr = thick ? clamp(S.th * .34, 3, 10) : clamp(S.th * .75, 3, 6);
       for (const r of S.rings) {
         if (!r.alive || r.hp0 <= 0) continue;
-        for (const [a0, a1] of this.arcs(r).slice(0, 4)) {
-          const am = (a0 + a1) / 2, x = CX + Math.cos(am) * r.R, y = CY + Math.sin(am) * r.R;
-          if (S.th < fs * .9) { c.fillStyle = r.c; c.beginPath(); c.arc(x, y, fs * .72, 0, TAU); c.fill(); }
-          c.fillStyle = '#120e16'; c.fillText(String(r.hp), x, y + 1);
+        const arcs = this.arcs(r), wear = 1 - r.hp / r.hp0;
+        if (wear > 0) { c.globalAlpha = wear * .5; c.strokeStyle = '#000'; c.lineCap = 'round'; c.lineWidth = S.th + .5; this.pathArcs(c, r.R, arcs); c.stroke(); c.globalAlpha = 1; }
+        c.fillStyle = thick ? '#120e16' : '#fff';
+        const [a0, a1] = arcs[0], am = (a0 + a1) / 2, st = pr * 3.2 / r.R;
+        for (let j = 0; j < r.hp; j++) {
+          const a = am + (j - (r.hp - 1) / 2) * st;
+          c.beginPath(); c.arc(CX + Math.cos(a) * r.R, CY + Math.sin(a) * r.R, pr, 0, TAU); c.fill();
         }
       }
     }
@@ -454,16 +455,16 @@ Z.register('escape', E, [
     def: { ...base, rings: 20, innerR: 90, outerR: 490, th: 10, look: 'gradient', gap: 48, shift: 75, rotMode: 'accel', spin: .8, ballR: 12, grow: .5,
       ballColor: 'ring', palette: 'rainbow', brk: 'shards', trailStyle: 'line', trail: '10' } },
   { id: 'escapedash', title: 'Пунктир не удержит', name: 'Пунктирные кольца', desc: 'Белые сегментированные кольца с двумя проходами, пробитое растворяется.',
-    def: { ...base, rings: 16, innerR: 110, outerR: 480, th: 8, look: 'dashed', gaps: 2, gap: 34, layout: 'random', rotMode: 'same', spin: .8, ballR: 14,
-      ballColor: 'palette', palette: 'mono', brk: 'fade', trailStyle: 'comet', trail: '10', glow: true } },
-  { id: 'escapehp', title: 'Хватит ли ударов?', name: 'Кольца с прочностью', desc: 'Толстые кольца с числом прочности: каждое нужно пробить через проход или выбить ударами.',
+    def: { ...base, rings: 15, innerR: 110, outerR: 485, th: 11, look: 'dashed', gaps: 2, gap: 34, layout: 'random', rotMode: 'same', spin: .8, ballR: 14,
+      ballColor: 'palette', palette: 'mono', brk: 'fade', trailStyle: 'comet', trail: '10', glow: false } },
+  { id: 'escapehp', title: 'Хватит ли ударов?', name: 'Кольца с прочностью', desc: 'Толстые кольца с точками прочности: каждое нужно проскочить через проход или выбить ударами.',
     def: { ...base, rings: 8, innerR: 120, outerR: 470, th: 26, look: 'solid', gaps: 1, gap: 22, layout: 'zigzag', rotMode: 'same', spin: .7, hp: 3, hpUp: true,
       ballR: 18, ballColor: 'white', palette: 'candy', brk: 'shards', trailStyle: 'line', trail: '10', grav: 1100 } },
   { id: 'escapewave', title: 'Каждое кольцо — новый шарик', name: 'Кольца-волна', desc: 'Двойные кольца качаются волной; пробив кольцо, шарик делится — к концу их целая стая.',
-    def: { ...base, rings: 16, innerR: 110, outerR: 480, th: 12, look: 'double', gaps: 1, gap: 40, shift: 90, rotMode: 'osc', spin: 1, balls: 1, split: true, maxBalls: 12,
-      ballR: 13, ballColor: 'palette', palette: 'ice', brk: 'dots', trailStyle: 'dots', trail: '10', glow: false } },
+    def: { ...base, rings: 20, innerR: 110, outerR: 480, th: 10, look: 'double', gaps: 1, gap: 40, shift: 90, rotMode: 'osc', spin: 1, balls: 1, split: true, maxBalls: 8,
+      ballR: 13, ballColor: 'palette', palette: 'candy', brk: 'dots', trailStyle: 'dots', trail: '10', glow: false } },
   { id: 'escapegroove', title: 'Пластинка с секретом', name: 'Виниловые кольца', desc: 'Широкие кольца из тонких линий, как бороздки пластинки; проходы вразброс.',
     def: { ...base, rings: 12, innerR: 100, outerR: 480, th: 22, look: 'lines', gaps: 1, gap: 50, layout: 'random', rotMode: 'same', spin: 1.3, ballR: 16,
-      ballColor: 'ring', palette: 'candy', brk: 'dots', trailStyle: 'comet', trail: '36', glow: false } },
+      ballColor: 'ring', palette: 'ice', brk: 'dots', trailStyle: 'comet', trail: '36', glow: false } },
 ]);
 })(globalThis.Z);

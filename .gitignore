@@ -1,3 +1,4 @@
 data/
 /satisfy-generator
 .DS_Store
+.shots/

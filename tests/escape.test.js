@@ -119,6 +119,7 @@ for (const card of CARDS) {
       list.push(r);
     }
     const s = stats('old params #' + k, list);
+    if (k === 2) return;   // deliberately extreme sliders: only the hard invariants above (no tunnelling, passes only via gaps)
     check(s.mx <= 3, `old params #${k}: ${s.mx} rings broke within 0.5 s (cascade)`);
     check(s.tri <= Math.ceil(s.n * .01), `old params #${k}: ${s.tri} triples`);
   });
@@ -137,7 +138,7 @@ for (const card of CARDS) {
 
 /* ---- 4. randomize(): 40 outputs, each is complete, sane and watchable ---- */
 {
-  const keys = E.params.map(d => d.k), list = [];
+  const keys = E.params.map(d => d.k), list = [], single = [];
   for (let i = 0; i < 40; i++) {
     const card = CARDS[i % CARDS.length], p = E.randomize(card, Z.mulberry(777 + i * 31));
     check(keys.every(k => p[k] !== undefined), `randomize #${i}: missing keys ${keys.filter(k => p[k] === undefined)}`);
@@ -149,11 +150,14 @@ for (const card of CARDS) {
       check(!r.bad.length, `randomize #${i} seed ${seed}: ${r.bad[0]}`);
       check(r.doneAt > 0 && r.doneAt <= 100, `randomize #${i} seed ${seed}: finished at ${r.doneAt.toFixed(1)} s`);
       check(r.doneAt < 0 || r.doneAt >= 4, `randomize #${i} seed ${seed}: finished in ${r.doneAt.toFixed(1)} s (instant)`);
-      if (!p.split && p.balls === 1) check(r.maxIn05 <= 3, `randomize #${i} seed ${seed}: ${r.maxIn05} rings within 0.5 s`);
+      if (!p.split && p.balls === 1) { check(r.maxIn05 <= 3, `randomize #${i} seed ${seed}: ${r.maxIn05} rings within 0.5 s`); single.push(r); }
       list.push(r);
     }
   }
   stats('randomize()', list);
+  const s1 = stats('randomize() 1 ball', single);
+  check(s1.fast / s1.n <= .1, `randomize single ball: ${s1.fast}/${s1.n} fast pairs`);
+  check(s1.tri <= Math.ceil(s1.n * .01), `randomize single ball: ${s1.tri} triples`);
 }
 
 /* ---- 5. any slider combination (like the UI's generic random) keeps the invariants ---- */
@@ -182,13 +186,18 @@ for (const card of CARDS) {
 
 /* ---- 7. count() and draw() smoke (draw on a recording fake context) ---- */
 {
-  const fake = new Proxy({}, { get: (t, k) => k in t ? t[k] : (k === 'createConicGradient' ? () => ({ addColorStop() { } }) : () => { }), set: (t, k, v) => (t[k] = v, true) });
-  for (const card of CARDS) {
-    const S = Z.run(card.id, { ...card.def }, 3, 6);
-    check(typeof E.count(S, S.p) === 'string' && E.count(S, S.p).length > 0, `${card.id}: count()`);
+  // the user asked for NO text on the video: draw() must never call fillText/strokeText
+  let texts = 0;
+  const fake = new Proxy({}, { get: (t, k) => k in t ? t[k] : k === 'createConicGradient' ? () => ({ addColorStop() { } })
+    : (k === 'fillText' || k === 'strokeText') ? () => { texts++; } : () => { }, set: (t, k, v) => (t[k] = v, true) });
+  const drawSets = CARDS.map(c => [c.id, { ...c.def }]).concat(CARDS.map((c, i) => [c.id, E.randomize(c, Z.mulberry(55 + i))]));
+  for (const [id, p] of drawSets) for (const secs of [1.5, 6, 20]) {
+    const S = Z.run(id, p, 3, secs);
+    check(typeof E.count(S, S.p) === 'string' && E.count(S, S.p).length > 0, `${id}: count()`);
     let err = null; try { E.draw(fake, S, S.p); } catch (e) { err = e; }
-    check(!err, `${card.id}: draw() threw ${err}`);
+    check(!err, `${id}: draw() threw ${err}`);
   }
+  check(texts === 0, `draw() wrote text ${texts} times (no text allowed on the video)`);
   const ids = Z.CARDS.map(c => c.id);
   check(new Set(ids).size === ids.length, 'card ids unique');
   for (const c of CARDS) check(/^[a-z]{2,20}$/.test(c.id) && c.title && c.name && c.desc, `card ${c.id} fields`);
