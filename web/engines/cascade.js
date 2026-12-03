@@ -11,10 +11,12 @@ const { CX, CY, TAU, D, rnd, rr, wrap, clamp, pal, palOpts, reflect, kick, wallI
 
 const RW = 480;                    // outer wall radius (y ≈ 530…1490)
 const VMAX = 2200;                 // speed clamp: < ring band per 1/240 s step, so nothing tunnels
+// No text on the canvas: a gate shows its strength by colour, by the size of its end caps and by pips
+// (one dot per ball that comes out: 2 dots = ×2, 3 dots = ×3, 6 dots = +5).
 const GATE = {
-  x2: { txt: '×2', add: 1, col: '#62ff9a' },
-  x3: { txt: '×3', add: 2, col: '#ffb54a' },
-  p5: { txt: '+5', add: 5, col: '#5fd8ff' },
+  x2: { add: 1, col: '#62ff9a', cap: 2.5 },
+  x3: { add: 2, col: '#ffb54a', cap: 4 },
+  p5: { add: 5, col: '#5fd8ff', cap: 5.5 },
 };
 const MODES = [['x2', '×2 на каждом кольце'], ['x3', '×3 на каждом кольце'], ['gates', 'Ворота: ×2 / ×3 / +5 / пусто']];
 
@@ -70,7 +72,7 @@ const E = {
     R_('breath', 'Кольца дышат (сжатие/расширение)', 0, .15, .01),
     R_('ballR', 'Размер шарика', 4, 30, 1), R_('balls', 'Шариков в начале', 1, 4, 1), R_('grav', 'Гравитация', 0, 2000, 10),
     R_('kick', 'Минимальная скорость отскока', 0, 1500, 10),
-    C_('collide', 'Шарики сталкиваются'), C_('pop', 'Пройденные кольца лопаются'), C_('labels', 'Подписи на проходах'),
+    C_('collide', 'Шарики сталкиваются'), C_('pop', 'Пройденные кольца лопаются'), C_('labels', 'Точки-множители на проходах'),
     R_('maxBalls', 'Максимум шариков', 10, 800, 10), S_('palette', 'Палитра', palOpts), C_('glow', 'Неоновое свечение'), TRAIL,
   ],
   init(S, p) {
@@ -91,8 +93,9 @@ const E = {
     let br = Math.min(p.ballR, ir * s0 - ht - 4, Math.sqrt(.4 * (RW * RW - outer * outer) / cap), (RW - outer) / 2 - 3);
     if (n > 1) br = Math.min(br, (sp * s0 - th) / 2 - 3);
     br = Math.max(3.5, br);
-    S.th = th; S.ht = ht; S.br = br; S.n = n; S.sc = 1; S.rings = []; S.nid = 0; S.ev = []; S.lab = []; S.pops = []; S.grp = [];
-    S.minL = 0; S.end = 0; S.flash = 0; S.bump = -9; S.capHit = false;
+    S.th = th; S.ht = ht; S.br = br; S.n = n; S.sc = 1; S.rings = []; S.nid = 0; S.ev = []; S.pops = []; S.grp = [];
+    S.minL = 0; S.end = 0; S.flash = 0; S.bump = -9; S.bumpC = '#fff';
+    S.gcol = { ...Object.fromEntries(Object.entries(GATE).map(([k, v]) => [k, v.col])), ...(p.mode === 'x2' ? { x2: '#ffffff' } : {}) }; S.capHit = false;
     for (let i = 0; i < n; i++) {
       const R0 = ir + sp * i, gaps = [], k = p.gaps;
       const hMin = (1.5 * br + ht) / (R0 * s0), hMax = TAU / k * .38;
@@ -117,6 +120,10 @@ const E = {
   ballCol(S, p, L) { return L === 0 ? '#fbf7ee' : S.rings[L - 1].c; },
   finish(S, p) {
     if (S.end) return; S.end = S.t; S.flash = 1; S.sfx(15, .8);
+    for (const b of S.balls) {            // final blast: every ball is flung outward
+      const dx = b.x - CX, dy = b.y - CY, d = Math.hypot(dx, dy) || 1, s = rr(500, 900);
+      b.vx += dx / d * s; b.vy += dy / d * s - 300;
+    }
     for (const r of S.rings) if (r.alive) { r.alive = false; this.shatter(S, p, r, 3); }
   },
   shatter(S, p, r, per) {
@@ -136,7 +143,7 @@ const E = {
     if (S.flash > 0) S.flash = Math.max(0, S.flash - h * 1.6);
     const ended = !!S.end, inner0 = p.pop ? S.minL : 0;
     if (p.collide && S.balls.length > 1) collideAll(S.balls, .85);
-    else if (S.grp.length) {           // without global collisions, fresh siblings still repel each other for .35 s so clones never sit on top of each other
+    if (S.grp.length) {                // fresh siblings repel each other for .35 s (slightly beyond contact) so clones never sit on top of each other
       while (S.grp.length && t - S.grp[0].t > .35) S.grp.shift();
       for (const g of S.grp) sepGroup(g.bs);
     }
@@ -159,14 +166,13 @@ const E = {
       if (wallIn(b, CX, CY, RW, 1)) hit = 1;
       if (hit) kick(b, p.kick);
     }
-    if (add.length) { for (const c of add) S.balls.push(c); S.bump = t; }
+    if (add.length) for (const c of add) S.balls.push(c);
     if (!ended) {
       let m = n; for (const b of S.balls) if (b.L < m) m = b.L;
       if (p.pop) for (let i = S.minL; i < m; i++) { const r = S.rings[i]; if (r.alive) { r.alive = false; this.shatter(S, p, r, 2); S.sfx(12, .4); } }
       S.minL = m;
       if (m >= n || S.capHit || t > 70) this.finish(S, p);
     }
-    if (S.lab.length && t - S.lab[0].t > 1.1) S.lab.shift();
     if (S.pops.length && t - S.pops[0].t > .45) S.pops.shift();
   },
   pass(S, p, b, r, L, d, dx, dy, add) {
@@ -177,7 +183,7 @@ const E = {
     const room = Math.max(0, p.maxBalls - S.balls.length - add.length), k = Math.min(want, room);
     if (want > room) S.capHit = true;
     const ev = { id: b.id, ring: L, want, add: k, ids: [b.id], t: S.t }; S.ev.push(ev);
-    r.fl = 1;
+    r.fl = 1; g.fl = S.t;
     if (!kind) { S.sfx(4 + Math.round(L / S.n * 8), .2); return; }
     // parent + k clones side by side along the tangent; velocities fanned around the outward-biased direction
     const tot = k + 1, tx = -uy, ty = ux, v = Math.hypot(b.vx, b.vy) || 1, s = Math.max(v, 520);
@@ -192,11 +198,11 @@ const E = {
       const va = ba + o * fan; q.vx = Math.cos(va) * s; q.vy = Math.sin(va) * s;
       if (j) { add.push(q); ev.ids.push(q.id); grp.push(q); }
     }
-    if (!p.collide && S.grp.length < 400) S.grp.push({ t: S.t, bs: grp });
+    if (S.grp.length < 400) S.grp.push({ t: S.t, bs: grp });
     const t = S.t;
-    if (S.lab.length < 28) S.lab.push({ x: x0, y: y0 - b.r * 2, t, txt: k < want ? '+' + k : kind.txt, c: g.g === 'x2' ? '#fff' : kind.col });
-    if (S.pops.length < 60) S.pops.push({ x: x0, y: y0, t, c: kind.col, r: b.r * (1.2 + .4 * tot) });
-    if (S.parts.length < 900) Z.burst(S, x0, y0, 4, b.c, 260, 6, .45);
+    S.bump = t; S.bumpC = b.c;
+    if (S.pops.length < 70) S.pops.push({ x: x0, y: y0, t, c: S.gcol[g.g], r: b.r * (1.2 + .4 * tot) });
+    if (S.parts.length < 900) Z.burst(S, x0, y0, 3 + 2 * k, S.gcol[g.g], 320, 6, .45);
     S.sfx(5 + Math.round(L / S.n * 10), .3);
   },
   done(S) { return !!S.end; },
@@ -216,32 +222,36 @@ const E = {
         if (r.fl > 0) { c.globalAlpha = r.fl * .7; c.strokeStyle = '#fff'; c.beginPath(); c.arc(CX, CY, r.R, a0, a1); c.stroke(); c.globalAlpha = 1; }
       }
     }
-    // gate markers + labels sitting in the gaps
+    // soft core glow that pulses with every multiplication
+    const bump = Math.exp(-(t - S.bump) * 8), ir = S.rings[0].R - ht;
+    if (!S.end && bump > .03) {
+      const gr = c.createRadialGradient(CX, CY, 0, CX, CY, ir * .9); gr.addColorStop(0, S.bumpC); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.globalAlpha = .22 * bump; c.fillStyle = gr; c.beginPath(); c.arc(CX, CY, ir * .9, 0, TAU); c.fill(); c.globalAlpha = 1;
+    }
+    // gates: coloured end caps sized by strength, a faint membrane across the gap and one pip per ball that comes out
     if (!S.end) {
-      const sp = n > 1 ? (S.rings[1].R - S.rings[0].R) : 60;
-      c.textAlign = 'center'; c.textBaseline = 'middle';
       for (let i = 0; i < n; i++) {
         const r = S.rings[i]; if (!r.alive) continue;
-        const fs = Math.round(Math.min(sp * .8, r.R * r.gaps[0].h * 2 * .7, 46));
-        c.font = `800 ${fs}px Manrope, system-ui, sans-serif`;
         for (const g of r.gaps) {
-          const a = g.c + r.rot, G = g.g && GATE[g.g];
-          c.fillStyle = G ? G.col : 'rgba(255,255,255,.3)';
-          for (const s of [-1, 1]) { const e = a + s * g.h; c.beginPath(); c.arc(CX + Math.cos(e) * r.R, CY + Math.sin(e) * r.R, G ? ht + 2.5 : ht * .6 + 1, 0, TAU); c.fill(); }
-          if (!G || !p.labels || fs < 13 || i < S.minL) continue;
-          const x = CX + Math.cos(a) * r.R, y = CY + Math.sin(a) * r.R;
-          c.lineWidth = 6; c.strokeStyle = 'rgba(8,6,12,.9)'; c.strokeText(G.txt, x, y); c.fillText(G.txt, x, y);
+          const a = g.c + r.rot, G = g.g && GATE[g.g], fl = g.fl ? Math.max(0, 1 - (t - g.fl) * 4) : 0;
+          c.fillStyle = G ? S.gcol[g.g] : 'rgba(255,255,255,.28)';
+          const cr = G ? ht + G.cap + 3 * fl : ht * .6 + 1;
+          c.beginPath();
+          for (const s of [-1, 1]) { const e = a + s * g.h, x = CX + Math.cos(e) * r.R, y = CY + Math.sin(e) * r.R; c.moveTo(x + cr, y); c.arc(x, y, cr, 0, TAU); }
+          c.fill();
+          if (!G || !p.labels) continue;
+          const pips = G.add + 1, span = g.h * 2 - (2 * (ht + G.cap) + 6) / r.R;
+          c.strokeStyle = S.gcol[g.g]; c.globalAlpha = .22 + .5 * fl; c.lineWidth = Math.max(2, S.th * .35);
+          c.beginPath(); c.arc(CX, CY, r.R, a - g.h, a + g.h); c.stroke(); c.globalAlpha = 1;
+          if (span <= 0) continue;
+          const pr = Math.min(Math.max(4, ht * .9 + 2), span * r.R / pips * .4) * (1 + .5 * fl);
+          c.beginPath();
+          for (let q = 0; q < pips; q++) { const e = a - span / 2 + span * (pips > 1 ? q / (pips - 1) : .5), x = CX + Math.cos(e) * r.R, y = CY + Math.sin(e) * r.R; c.moveTo(x + pr, y); c.arc(x, y, pr, 0, TAU); }
+          c.fill();
         }
       }
     }
-    // big live counter (behind the balls): in the centre if it fits, else under the arena
-    const N = S.balls.length, bump = Math.exp(-(t - S.bump) * 9), ir = S.rings[0].R - ht, inC = ir >= 70;
-    if (!S.end) {
-      const fs = inC ? Math.min(ir * (N >= 100 ? .78 : 1), 130) : 120, y = inC ? CY : CY + RW + 110;
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${Math.round(fs * (1 + .22 * bump))}px Unbounded, system-ui, sans-serif`;
-      c.globalAlpha = inC ? .45 + .45 * bump : .95; c.fillStyle = '#fff';
-      c.fillText(String(N), CX, y); c.globalAlpha = 1;
-    }
+    const N = S.balls.length;
     Z.drawParts(c, S);
     for (const q of S.pops) { const k = (t - q.t) / .45; c.globalAlpha = Math.max(0, 1 - k); c.strokeStyle = q.c; c.lineWidth = 4 * (1 - k) + 1; c.beginPath(); c.arc(q.x, q.y, q.r * (1 + 2 * k), 0, TAU); c.stroke(); }
     c.globalAlpha = 1;
@@ -263,25 +273,18 @@ const E = {
       c.beginPath(); for (const b of a) { c.moveTo(b.x + b.r, b.y); c.arc(b.x, b.y, b.r, 0, TAU); } c.fill();
     }
     if (S.br >= 6) { c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); for (const b of S.balls) { const x = b.x - b.r * .32, y = b.y - b.r * .32; c.moveTo(x + b.r * .34, y); c.arc(x, y, b.r * .34, 0, TAU); } c.fill(); }
-    // floating multiplier labels
-    if (S.lab.length) {
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 6; c.strokeStyle = 'rgba(8,6,12,.8)';
-      for (const l of S.lab) {
-        const k = (t - l.t) / 1.1, sz = Math.round(44 * (k < .12 ? .6 + k / .12 * .5 : 1.1 - (k - .12) * .2));
-        c.globalAlpha = clamp(k < .7 ? 1 : (1 - k) / .3, 0, 1); c.font = `900 ${sz}px Unbounded, system-ui, sans-serif`;
-        const y = l.y - 90 * k; c.strokeText(l.txt, l.x, y); c.fillStyle = l.c; c.fillText(l.txt, l.x, y);
-      }
-      c.globalAlpha = 1;
-    }
-    // ending: flash + final number
+    // ending: white flash, shockwave rings from the centre, balls glint
     if (S.end) {
-      if (S.flash > 0) { c.globalAlpha = S.flash * .55; c.fillStyle = '#fff'; c.fillRect(0, 0, Z.W, Z.H); c.globalAlpha = 1; }
-      const e = t - S.end, k = Math.min(1, e / .35), sc = k < 1 ? .4 + .9 * k : 1.3 - .3 * Math.min(1, (e - .35) / .4);
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.font = `900 ${Math.round(190 * sc)}px Unbounded, system-ui, sans-serif`;
-      c.lineWidth = 14; c.strokeStyle = 'rgba(8,6,12,.85)'; c.strokeText(String(N), CX, CY - 40); c.fillStyle = '#fff'; c.fillText(String(N), CX, CY - 40);
-      c.globalAlpha = k; c.font = '800 54px Manrope, system-ui, sans-serif'; c.lineWidth = 8; const w = plural(N) + '!';
-      c.strokeText(w, CX, CY + 90); c.fillStyle = this.ballCol(S, p, n); c.fillText(w, CX, CY + 90); c.globalAlpha = 1;
+      const e = t - S.end;
+      if (S.flash > 0) { c.globalAlpha = S.flash * .4; c.fillStyle = '#fff'; c.fillRect(0, 0, Z.W, Z.H); c.globalAlpha = 1; }
+      for (let q = 0; q < 3; q++) {
+        const k = (e - q * .12) / .9; if (k <= 0 || k >= 1) continue;
+        c.globalAlpha = 1 - k; c.strokeStyle = q === 1 ? this.ballCol(S, p, n) : '#fff'; c.lineWidth = 18 * (1 - k) + 2;
+        c.beginPath(); c.arc(CX, CY, 40 + k * (RW - 30), 0, TAU); c.stroke();
+      }
+      const gl = Math.max(0, 1 - e * 1.5);
+      if (gl > 0) { c.globalAlpha = gl * .8; c.fillStyle = '#fff'; c.beginPath(); for (const b of S.balls) { c.moveTo(b.x + b.r, b.y); c.arc(b.x, b.y, b.r, 0, TAU); } c.fill(); }
+      c.globalAlpha = 1;
     }
   },
   // Every card keeps its theme (mode / pop / spiral) and varies the rest within ranges that always finish in ~5–25 s.
@@ -304,21 +307,21 @@ const E = {
       spin: +R(1, 1.9).toFixed(2), alt: spiral ? false : rng() < .55, breath: pop || rng() < .25 ? +R(.04, .1).toFixed(2) : 0,
       ballR: I(9, 16), grav: I(6, 10) * 100, kick: I(6, 9) * 100,
       collide: mode === 'x3' ? rng() < .7 : rng() < .4, labels: true,
-      palette: pick(palOpts.map(o => o[0])), glow: rng() < .75, trail: pick(['0', '0', '10', '36']),
+      palette: pick(palOpts.map(o => o[0])), glow: rng() < .75, trail: pick(['0', '0', '0', '10']),
     };
   },
 };
 
 const base = { mode: 'x2', rings: 8, outerR: 400, innerR: 95, th: 10, gap: 50, gaps: 2, shift: 18, spin: 1.5, alt: true, breath: 0, ballR: 12, balls: 1,
-  grav: 800, kick: 750, collide: false, pop: false, labels: true, maxBalls: 500, palette: 'rainbow', glow: true, trail: '10' };
+  grav: 800, kick: 750, collide: false, pop: false, labels: true, maxBalls: 500, palette: 'rainbow', glow: true, trail: '0' };
 Z.register('cascade', E, [
   { id: 'cascade', title: 'Сколько шариков будет в конце?', name: 'Каскад-множитель', desc: 'Каждое пройденное кольцо удваивает шарик. Сколько их будет к краю?', def: { ...base } },
   { id: 'cascadegates', title: 'Какие ворота выпадут?', name: 'Ворота ×2 ×3', desc: 'В кольцах разные проходы: ×2, ×3, +5 и пустые. Итог каждый раз другой.',
     def: { ...base, mode: 'gates', rings: 6, outerR: 380, innerR: 110, th: 12, gap: 34, gaps: 3, shift: 25, spin: .8, ballR: 11, maxBalls: 800, palette: 'sunset', trail: '0' } },
-  { id: 'cascadetriple', title: 'Тройной каскад: дойдёт до 729?', name: 'Тройной каскад', desc: 'Каждое кольцо утраивает шарики, а шарики толкаются друг с другом.',
+  { id: 'cascadetriple', title: 'Каждое кольцо утраивает шарики', name: 'Тройной каскад', desc: 'Каждое кольцо утраивает шарики, а шарики толкаются друг с другом.',
     def: { ...base, mode: 'x3', rings: 6, outerR: 350, innerR: 90, th: 9, gap: 50, gaps: 2, shift: 30, spin: 1.3, ballR: 10, maxBalls: 800, collide: true, palette: 'ice', trail: '0', grav: 900 } },
   { id: 'cascadepop', title: 'Кольца лопаются за шариками', name: 'Лопающийся каскад', desc: 'Дышащие кольца ×2, а пройденные всеми кольца разлетаются на осколки.',
-    def: { ...base, rings: 6, balls: 2, outerR: 390, innerR: 85, th: 14, gap: 54, gaps: 2, shift: 40, spin: 1.5, alt: false, breath: .08, ballR: 13, maxBalls: 300, pop: true, collide: true, palette: 'candy', trail: '10', grav: 700 } },
+    def: { ...base, rings: 6, balls: 2, outerR: 390, innerR: 85, th: 14, gap: 54, gaps: 2, shift: 40, spin: 1.5, alt: false, breath: .08, ballR: 13, maxBalls: 300, pop: true, collide: true, palette: 'candy', trail: '0', grav: 700 } },
   { id: 'cascadespiral', title: 'Спираль удвоения', name: 'Спиральный каскад', desc: 'Тонкие кольца с проходами, закрученными в спираль. ×2 на каждом.',
     def: { ...base, rings: 9, outerR: 410, innerR: 75, th: 6, gap: 40, gaps: 3, shift: 14, spin: .9, alt: false, ballR: 9, maxBalls: 600, palette: 'lime', trail: '0', grav: 600, kick: 650 } },
 ]);

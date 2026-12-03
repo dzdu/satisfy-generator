@@ -383,14 +383,14 @@ function crown(c, x, y, s, place) {
   c.fillStyle = place === 1 ? '#ffd34d' : place === 2 ? '#d9dde6' : '#d08a4a'; c.beginPath();
   c.moveTo(x - s, y); c.lineTo(x - s, y - s * .8); c.lineTo(x - s * .5, y - s * .35); c.lineTo(x, y - s); c.lineTo(x + s * .5, y - s * .35); c.lineTo(x + s, y - s * .8); c.lineTo(x + s, y); c.closePath(); c.fill();
 }
+// Race progress without any text: one bar per colour shrinks as that colour is cleared; finishers get a crown.
 function teamBar(c, S) {
-  const n = S.tl.length, sp = Math.min(200, 960 / n), y = 1540;
-  c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 36px Manrope, system-ui, sans-serif';
+  const n = S.tl.length, sp = Math.min(220, 980 / n), bw = sp - 34, y = 1545;
   for (let k = 0; k < n; k++) {
-    const x = CX + (k - (n - 1) / 2) * sp - 34, pl = S.rank.indexOf(k);
-    c.fillStyle = TEAM[k]; c.beginPath(); c.arc(x, y, 18, 0, TAU); c.fill();
-    if (pl >= 0) { crown(c, x + 46, y + 12, 18, pl + 1); c.fillStyle = '#fff'; c.fillText(`${pl + 1}`, x + 72, y); }
-    else { c.fillStyle = 'rgba(255,255,255,.9)'; c.fillText(String(S.tl[k]), x + 28, y); }
+    const x = CX + (k - (n - 1) / 2) * sp - bw / 2, pl = S.rank.indexOf(k), f = S.tt[k] ? S.tl[k] / S.tt[k] : 0;
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, y - 7, bw, 14);
+    c.fillStyle = TEAM[k]; c.fillRect(x, y - 7, bw * f, 14);
+    if (pl >= 0) crown(c, x + bw / 2 + 16, y + 9, 16, pl + 1);
   }
 }
 

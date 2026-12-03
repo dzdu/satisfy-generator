@@ -52,7 +52,8 @@ function arcHit(b, cx, cy, R, th, rot, gaps, e) {
   const a = Math.atan2(dy, dx) - rot;
   for (const g of gaps) if (Math.abs(wrap(a - g.c)) < g.h) {
     let hit = false;
-    for (const s of [-1, 1]) { const ea = g.c + s * g.h + rot; if (pointHit(b, cx + Math.cos(ea) * R, cy + Math.sin(ea) * R, ht, e)) hit = true; }
+    let ea = g.c - g.h + rot; if (pointHit(b, cx + Math.cos(ea) * R, cy + Math.sin(ea) * R, ht, e)) hit = true;
+    ea = g.c + g.h + rot; if (pointHit(b, cx + Math.cos(ea) * R, cy + Math.sin(ea) * R, ht, e)) hit = true;
     return hit;
   }
   const inside = d < R, ux = dx / d, uy = dy / d, td = inside ? R - ht - b.r : R + ht + b.r;
@@ -82,12 +83,12 @@ function ball(x, y, r, c, sp) { const a = rnd() * TAU; return { x, y, r, c, vx: 
 
 /* ===== Particles & drawing helpers ===== */
 function burst(S, x, y, n, col, sp, size, life) {
-  if (S.parts.length > 5000) return;
+  n = Math.min(n, 5000 - S.parts.length); if (n <= 0) return;
   for (let i = 0; i < n; i++) { const a = rnd() * TAU, s = rr(.15, 1) * sp; S.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c: col, s: size * rr(.5, 1), l: life * rr(.6, 1), m: life }); }
 }
 function stepParts(S, dt) {
   for (const p of S.parts) { p.vy += 1500 * dt; p.vx *= 1 - dt * .6; p.x += p.vx * dt; p.y += p.vy * dt; p.l -= dt; }
-  if (S.parts.length) S.parts = S.parts.filter(p => p.l > 0 && p.y < H + 50);
+  let w = 0; for (const p of S.parts) if (p.l > 0 && p.y < H + 50) S.parts[w++] = p; S.parts.length = w;
 }
 function drawParts(c, S) {
   for (const p of S.parts) { c.globalAlpha = clamp(p.l / p.m, 0, 1); c.fillStyle = p.c; c.fillRect(p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }

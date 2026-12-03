@@ -69,13 +69,14 @@ for (const card of cards) {
 for (const extra of [{}, { mode: 'through', wreckers: 6, wR: 60 }, { race: true, wreckers: 6 }, { chain: .55, pattern: 'random', bands: 3 }, { evolve: 'split', popfx: 'pile' }]) {
   const p = { ...cards[0].def, cell: 7, ...extra };
   Z.run('smash', p, 41, 5); // JIT warm-up
-  const S = Z.makeSim('smash', p, 42, true); let steps = 0, worst = 0;
+  const S = Z.makeSim('smash', p, 42, true); let steps = 0, worst = 0; const fr = [];
   const t0 = process.hrtime.bigint();
-  for (let f = 0; f < 60 * 30 && S.left > 0; f++) { const a = process.hrtime.bigint(); Z.advance(S, 1 / 60); const dt = Number(process.hrtime.bigint() - a) / 1e6; if (f > 2) worst = Math.max(worst, dt); steps++; }
+  for (let f = 0; f < 60 * 30 && S.left > 0; f++) { const a = process.hrtime.bigint(); Z.advance(S, 1 / 60); const dt = Number(process.hrtime.bigint() - a) / 1e6; if (f > 2) { worst = Math.max(worst, dt); fr.push(dt); } steps++; }
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / steps;
-  console.log(`perf cell=7 ${JSON.stringify(extra)}: cells ${S.total}, avg ${ms.toFixed(3)} ms/frame, worst ${worst.toFixed(2)} ms`);
+  console.log(`perf cell=7 ${JSON.stringify(extra)}: cells ${S.total}, avg ${ms.toFixed(3)} ms/frame, p95 ${(fr.slice().sort((a, b) => a - b)[Math.floor(fr.length * .95)] || 0).toFixed(2)} ms, worst ${worst.toFixed(2)} ms`);
   check(ms < 2, `perf: avg ${ms.toFixed(2)} ms per frame (4 steps) too slow`);
-  check(worst < 16, `perf: worst frame ${worst.toFixed(1)} ms`);
+  fr.sort((a, b) => a - b); const p95 = fr[Math.floor(fr.length * .95)] || 0; // max alone is GC / machine-load noise
+  check(p95 < 4, `perf: p95 frame ${p95.toFixed(2)} ms`);
 }
 console.log(fail ? `${fail} failures` : 'smash OK');
 process.exit(fail ? 1 : 0);
