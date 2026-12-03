@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Генератор залипалок</title>
+<meta name="description" content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141118'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23ff5a36' stroke-width='5' stroke-dasharray='110 30'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23ffc23a' stroke-width='4' stroke-dasharray='50 20'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <div>
+    <h1>Генератор залипалок</h1>
+    <p class="lead">Физические анимации для шортсов. Выбери сцену, покрути ползунки или нажми «Рандом» и запиши вертикальный ролик 9:16 со звуком.</p>
+  </div>
+</header>
+
+<nav class="cards" id="cards" aria-label="Сцены"></nav>
+
+<main class="work">
+  <section class="panel" aria-labelledby="ptitle">
+    <div class="phead">
+      <div>
+        <h2 id="ptitle"></h2>
+        <p class="pdesc" id="pdesc"></p>
+      </div>
+      <div class="pbtns">
+        <button class="btn" id="bRand" title="Случайные параметры и траектория">Рандом</button>
+        <button class="btn ghost" id="bDef">По умолчанию</button>
+      </div>
+    </div>
+    <div class="ctls" id="ctls"></div>
+    <details class="glob" open>
+      <summary>Общие настройки</summary>
+      <div class="ctls" id="gctls"></div>
+    </details>
+  </section>
+
+  <section class="stage" aria-label="Превью">
+    <div class="screen"><canvas id="cv" width="1080" height="1920"></canvas></div>
+    <div class="bar">
+      <button class="btn ghost" id="bReplay" title="Тот же сид — та же траектория">Повтор</button>
+      <button class="btn ghost" id="bNew" title="Новый сид">Новый запуск</button>
+      <button class="btn ghost" id="bPause">Пауза</button>
+      <span class="seed" id="seed"></span>
+    </div>
+    <div class="rec">
+      <label class="sel"><span>Длина ролика</span>
+        <select id="recLen"><option value="15">15 с</option><option value="30" selected>30 с</option><option value="60">60 с</option><option value="0">До остановки</option></select>
+      </label>
+      <button class="btn rec-btn" id="bRec">● Записать</button>
+      <button class="btn ghost" id="bShare">Ссылка на пресет</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div class="out" id="out" hidden>
+      <video id="vid" controls playsinline></video>
+      <div class="outbtns">
+        <a class="btn" id="dlWebm" download>Скачать</a>
+        <button class="btn ghost" id="bMp4">Сконвертировать в MP4</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="band foot">
+  <p>Всё считается в браузере: физика, звук и запись. Сервер нужен только для ссылок на пресеты и конвертации в MP4.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - presets:/data
+    environment:
+      CONVERT_CONCURRENCY: "2"
+      MAX_UPLOAD_MB: "300"
+volumes:
+  presets:
