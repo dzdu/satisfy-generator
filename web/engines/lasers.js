@@ -42,7 +42,7 @@ function addBeams(S, p, f, n) {
   const before = f.nb; f.nb = Math.min(p.cap, f.nb + n);
   for (let k = before; k < f.nb; k++) { f.offs[k] = rr(-Math.PI, Math.PI); f.lens[k] = 0; }
   if (f.nb > before) {
-    f.grow = 1; S.pops.push({ x: f.x, y: f.y - f.r - 26, t: 0, txt: '+' + (f.nb - before), c: f.c });
+    f.grow = 1; S.pops.push({ f, t: 0, c: f.c });
     S.sfx(Math.min(15, 4 + f.nb % 12), .14);
   }
 }
@@ -175,7 +175,7 @@ const E = {
   count(S, p) {
     if (S.win) {
       if (S.paint) return `${cap1(S.win.name[0])}: ${Math.round(S.score[S.win.id] / S.inCells * 100)}% арены`;
-      return `Лучей у победителя: ${S.win.nb}`;
+      return E.winText(S);
     }
     if (S.paint) return `Осталось ${Math.max(0, Math.ceil(p.paintT - S.t))} с`;
     if (S.teams) {
@@ -213,19 +213,17 @@ const E = {
     }
     c.restore();
     c.strokeStyle = 'rgba(255,240,200,.85)'; c.lineWidth = 6; c.beginPath(); c.arc(CX, CY, ARENA, 0, TAU); c.stroke();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const q of S.pk) {
       const s = PK_R * (1 + .15 * Math.sin(q.t * 8)) * Math.min(1, q.t * 4);
       c.save(); c.translate(q.x, q.y); c.rotate(q.t * 2); c.fillStyle = '#fff3a0';
       c.globalAlpha = .3; c.beginPath(); c.arc(0, 0, s * 1.7, 0, TAU); c.fill(); c.globalAlpha = 1;
       c.beginPath(); c.moveTo(0, -s); c.lineTo(s, 0); c.lineTo(0, s); c.lineTo(-s, 0); c.closePath(); c.fill();
       c.restore();
-      c.fillStyle = '#3a2a00'; c.font = '800 24px Manrope, system-ui, sans-serif'; c.fillText('+', q.x, q.y + 1);
+      c.strokeStyle = '#3a2a00'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(q.x - 7, q.y); c.lineTo(q.x + 7, q.y); c.moveTo(q.x, q.y - 7); c.lineTo(q.x, q.y + 7); c.stroke();
     }
     for (const r of S.rings) { const k = r.t / .7; c.globalAlpha = 1 - k; c.strokeStyle = r.c; c.lineWidth = 10 * (1 - k) + 2; c.beginPath(); c.arc(r.x, r.y, 20 + k * 220, 0, TAU); c.stroke(); }
     c.globalAlpha = 1;
     drawParts(c, S);
-    c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const f of al) {
       if (+p.trail) trail(c, f);
       const pulse = S.win === f ? 1 + .14 * Math.sin((S.t - S.endT) * 10) : 1 + f.grow * .25, r = f.r * pulse;
@@ -236,16 +234,22 @@ const E = {
         const hp = clamp(f.hp / 100, 0, 1); c.strokeStyle = hp > .5 ? '#ffffff' : hp > .25 ? '#ffd24a' : '#ff5a4a';
         c.beginPath(); c.arc(f.x, f.y, r + 9, -Math.PI / 2, -Math.PI / 2 + TAU * hp); c.stroke();
       }
-      c.fillStyle = '#10101a'; c.font = `800 ${Math.round(clamp(r * .95, 14, 40))}px Manrope, system-ui, sans-serif`; c.fillText(String(f.nb), f.x, f.y + 1);
+      // beam-count pips: a ring of dark dots inside the ball, one per beam
+      const pr = r * .6, ds = Math.min(r * .13, Math.PI * pr / Math.max(1, f.nb) * .42);
+      c.fillStyle = 'rgba(16,16,26,.85)'; c.beginPath();
+      if (f.nb === 1) c.arc(f.x, f.y, r * .2, 0, TAU);
+      else for (let k = 0; k < f.nb; k++) { const a = -Math.PI / 2 + k * TAU / f.nb, x = f.x + Math.cos(a) * pr, y = f.y + Math.sin(a) * pr; c.moveTo(x + ds, y); c.arc(x, y, ds, 0, TAU); }
+      c.fill();
     }
-    for (const q of S.pops) { c.globalAlpha = 1 - q.t; c.fillStyle = q.c; c.font = '800 40px Manrope, system-ui, sans-serif'; c.fillText(q.txt, q.x, q.y - q.t * 70); }
+    // "+beam" pops: an expanding ring in the fighter's colour (no text)
+    for (const q of S.pops) { const f = q.f; c.globalAlpha = 1 - q.t; c.strokeStyle = q.c; c.lineWidth = 6 * (1 - q.t) + 1; c.beginPath(); c.arc(f.x, f.y, f.r + 8 + q.t * 60, 0, TAU); c.stroke(); }
     c.globalAlpha = 1;
-    if (S.win) {
-      const k = clamp((S.t - S.endT) * 4, 0, 1), sc = .6 + .4 * (1 - Math.pow(1 - k, 3)) + .04 * Math.sin((S.t - S.endT) * 6), t = E.winText(S);
-      c.save(); c.translate(CX, CY + ARENA + 110); c.scale(sc, sc); c.globalAlpha = k;
-      c.font = `800 ${t.length > 16 ? 60 : 70}px Unbounded, system-ui, sans-serif`; c.lineWidth = 10; c.strokeStyle = 'rgba(0,0,0,.6)';
-      c.strokeText(t, 0, 0); c.fillStyle = S.win.c; c.fillText(t, 0, 0); c.restore(); c.globalAlpha = 1;
-    } else if (S.paint) drawBar(c, S);
+    if (S.win) { // winner halos
+      const w = S.win, e = S.t - S.endT;
+      for (let i = 0; i < 3; i++) { const k = ((e * 1.2 + i / 3) % 1); c.globalAlpha = (1 - k) * .8; c.strokeStyle = w.c; c.lineWidth = 8 * (1 - k) + 2; c.beginPath(); c.arc(w.x, w.y, w.r * 1.3 + k * 170, 0, TAU); c.stroke(); }
+      c.globalAlpha = 1;
+    }
+    if (S.paint) drawBar(c, S);
   },
 };
 
@@ -285,10 +289,7 @@ function drawBar(c, S) { // stacked share bar under the arena
   c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x0, y, w, 30);
   const order = S.f.map((f, i) => i).sort((a, b) => S.score[b] - S.score[a]);
   for (const i of order) { const ww = w * S.score[i] / S.inCells; c.fillStyle = S.f[i].c; c.fillRect(x, y, ww, 30); x += ww; }
-  const b = order[0], pc = Math.round(S.score[b] / S.inCells * 100);
-  c.font = '700 44px Manrope, system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = S.f[b].c;
-  c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(`Лидер: ${S.f[b].name[0]} — ${pc}%`, CX, y + 80);
-  c.fillText(`Лидер: ${S.f[b].name[0]} — ${pc}%`, CX, y + 80);
+  c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.strokeRect(x0, y, w, 30);
 }
 
 /* ---------- randomize: complete, varied, watchable params for a card ---------- */
