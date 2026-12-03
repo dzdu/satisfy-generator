@@ -4,16 +4,16 @@ const { W, H, CX, CY, clamp, rr, R_, S_, C_, ENG, CARDS, cardById, makeSim, adva
 const rnd = Math.random;
 const GPARAMS = [
   R_('speed', 'Скорость симуляции', .25, 3, .05),
-  { k: 'title', l: 'Свой заголовок (пусто — по сцене)', t: 't' },
+  { k: 'title', l: 'Свой заголовок (по умолчанию без надписей)', t: 't' },
   C_('counter', 'Счётчик внизу'), C_('sound', 'Звук'), C_('auto', 'Автоперезапуск'),
   S_('bg', 'Фон', [['dark', 'Тёмный'], ['black', 'Чёрный'], ['violet', 'Фиолетовая дымка'], ['teal', 'Морская дымка']]),
 ];
-const GDEF = { speed: 1, title: '', counter: true, sound: true, auto: true, bg: 'dark' };
+const GDEF = { speed: 1, title: '', counter: false, sound: true, auto: true, bg: 'dark' };
 
 /* ===== State ===== */
 let st = { cur: 'escape', P: {}, G: { ...GDEF } };
-try { const s = JSON.parse(localStorage.getItem('zlp2') || 'null'); if (s && s.P) st = { ...st, ...s, G: { ...GDEF, ...s.G } }; } catch (e) { }
-const save = () => { try { localStorage.setItem('zlp2', JSON.stringify(st)); } catch (e) { } };
+try { const s = JSON.parse(localStorage.getItem('zlp3') || 'null'); if (s && s.P) st = { ...st, ...s, G: { ...GDEF, ...s.G } }; } catch (e) { }
+const save = () => { try { localStorage.setItem('zlp3', JSON.stringify(st)); } catch (e) { } };
 // Stored values are merged over the card defaults, keeping only keys/values the current schema accepts.
 function params(id) {
   const card = cardById(id), out = { ...card.def }, saved = st.P[card.id] || {};
@@ -61,7 +61,7 @@ function thumb(el) {
     tc.setTransform(k, 0, 0, k, 0, -(CY - 540) * k); sim.eng.draw(tc, sim, sim.p); tc.setTransform(1, 0, 0, 1, 0, 0);
   } catch (e) { console.warn('thumbnail', el.dataset.id, e); }
 }
-const MODE_NAMES = { escape: 'Кольца', cascade: 'Каскад', traps: 'Ловушки', multipliers: 'Множители', shaft: 'Шахта', smash: 'Разбивашка', lasers: 'Лазеры' };
+const MODE_NAMES = { escape: 'Кольца', cascade: 'Каскад', traps: 'Ловушки', multipliers: 'Множители', glass: 'Стекло', shaft: 'Шахта', smash: 'Разбивашка', lasers: 'Лазеры', grow: 'Рост' };
 let modeFilter = '';
 function buildModes() {
   const engs = [...new Set(CARDS.map(c => c.eng))];

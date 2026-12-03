@@ -164,7 +164,7 @@ function render(c, S, G, overlay) {
   S.eng.draw(c, S, S.p);
   if (!overlay) return;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
-  const title = G.title || cardById(S.id).title;
+  const title = G.title;
   if (title) {
     c.font = '800 66px Unbounded, system-ui, sans-serif';
     wrapText(c, title, 940).forEach((l, i) => c.fillText(l, CX, 230 + i * 84));
