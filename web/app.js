@@ -12,9 +12,19 @@ const GDEF = { speed: 1, title: '', counter: true, sound: true, auto: true, bg: 
 
 /* ===== State ===== */
 let st = { cur: 'escape', P: {}, G: { ...GDEF } };
-try { const s = JSON.parse(localStorage.getItem('zlp') || 'null'); if (s && s.P) st = { ...st, ...s, G: { ...GDEF, ...s.G } }; } catch (e) { }
-const save = () => { try { localStorage.setItem('zlp', JSON.stringify(st)); } catch (e) { } };
-const params = id => ({ ...cardById(id).def, ...(st.P[id] || {}) });
+try { const s = JSON.parse(localStorage.getItem('zlp2') || 'null'); if (s && s.P) st = { ...st, ...s, G: { ...GDEF, ...s.G } }; } catch (e) { }
+const save = () => { try { localStorage.setItem('zlp2', JSON.stringify(st)); } catch (e) { } };
+// Stored values are merged over the card defaults, keeping only keys/values the current schema accepts.
+function params(id) {
+  const card = cardById(id), out = { ...card.def }, saved = st.P[card.id] || {};
+  for (const d of ENG[card.eng].params) {
+    if (!(d.k in saved)) continue; const v = saved[d.k];
+    if (d.t === 'r' && typeof v === 'number' && Number.isFinite(v)) out[d.k] = clamp(v, d.min, d.max);
+    else if (d.t === 's' && d.o.some(o => String(o[0]) === String(v))) out[d.k] = v;
+    else if (d.t === 'c') out[d.k] = !!v;
+  }
+  return out;
+}
 
 /* ===== Audio ===== */
 let AC = null, master = null, dest = null, lastT = 0;
@@ -42,16 +52,35 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let S = null, seed = (Math.random() * 1e9) | 0, paused = false;
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-function buildCards() {
-  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${c.id}" aria-pressed="false"><canvas width="200" height="200"></canvas><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`).join('');
-  $('cards').querySelectorAll('.card').forEach(el => {
-    el.onclick = () => select(el.dataset.id);
+function thumb(el) {
+  try {
     const card = cardById(el.dataset.id), sim = makeSim(card.id, { ...card.def }, 12345, true);
     for (let i = 0; i < 90; i++) advance(sim, 1 / 60);
     const tc = el.querySelector('canvas').getContext('2d'), k = 200 / 1080;
     tc.fillStyle = '#0e0c12'; tc.fillRect(0, 0, 200, 200);
-    tc.setTransform(k, 0, 0, k, 0, -(CY - 540) * k); sim.eng.draw(tc, sim, sim.p);
+    tc.setTransform(k, 0, 0, k, 0, -(CY - 540) * k); sim.eng.draw(tc, sim, sim.p); tc.setTransform(1, 0, 0, 1, 0, 0);
+  } catch (e) { console.warn('thumbnail', el.dataset.id, e); }
+}
+const MODE_NAMES = { escape: 'Кольца', cascade: 'Каскад', traps: 'Ловушки', multipliers: 'Множители', shaft: 'Шахта', smash: 'Разбивашка', lasers: 'Лазеры' };
+let modeFilter = '';
+function buildModes() {
+  const engs = [...new Set(CARDS.map(c => c.eng))];
+  $('modes').innerHTML = [['', 'Все']].concat(engs.map(e => [e, MODE_NAMES[e] || e]))
+    .map(([e, l]) => `<button class="mode" role="tab" data-e="${esc(e)}" aria-selected="${e === modeFilter}">${esc(l)}</button>`).join('');
+  $('modes').querySelectorAll('.mode').forEach(b => b.onclick = () => {
+    modeFilter = b.dataset.e;
+    $('modes').querySelectorAll('.mode').forEach(x => x.setAttribute('aria-selected', x === b));
+    $('cards').querySelectorAll('.card').forEach(el => { el.hidden = !!modeFilter && cardById(el.dataset.id).eng !== modeFilter; });
+    $('cards').scrollTo({ left: 0 });
   });
+}
+function buildCards() {
+  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${esc(c.id)}" aria-pressed="false"><canvas width="200" height="200"></canvas><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`).join('');
+  const els = [...$('cards').querySelectorAll('.card')];
+  els.forEach(el => { el.onclick = () => select(el.dataset.id); });
+  // Render thumbnails one at a time after first paint so the page opens instantly.
+  let i = 0; const next = () => { if (i < els.length) { thumb(els[i++]); setTimeout(next, 0); } };
+  setTimeout(next, 50);
 }
 function ctlHtml(d, v, pre) {
   const id = pre + d.k;
@@ -84,7 +113,11 @@ function buildGlobals() {
     el.oninput = () => { st.G[d.k] = readInput(el, d); if (d.t === 'r') $('o-g-' + d.k).textContent = fmt(el.value, d.s); if (d.k === 'sound' && el.checked) ensureAudio(); save(); };
   });
 }
-function restart() { S = makeSim(st.cur, params(st.cur), seed); $('seed').textContent = 'сид ' + seed; }
+function restart() {
+  try { S = makeSim(st.cur, params(st.cur), seed); paused = false; $('bPause').textContent = 'Пауза'; }
+  catch (e) { console.error(e); status('Ошибка в сцене: ' + e.message); }
+  $('seed').textContent = 'сид ' + seed;
+}
 function select(id) {
   st.cur = cardById(id).id; save(); buildControls(); restart();
   if (location.hash.slice(1) !== st.cur) history.replaceState(null, '', '#' + st.cur);
@@ -110,12 +143,14 @@ function randomize() {
 let lastF = performance.now();
 function frame(now) {
   const dt = Math.min(.05, (now - lastF) / 1000); lastF = now;
-  if (S && !paused) {
-    advance(S, dt * st.G.speed);
-    if (S.doneT > 2.5 && st.G.auto && !rec) { seed = (Math.random() * 1e9) | 0; restart(); }
-  }
-  if (S) render(ctx, S, st.G, true);
   requestAnimationFrame(frame);
+  try {
+    if (S && !paused) {
+      advance(S, dt * st.G.speed);
+      if (S.doneT > 2.5 && st.G.auto && !rec) { seed = (Math.random() * 1e9) | 0; restart(); }
+    }
+    if (S) render(ctx, S, st.G, true);
+  } catch (e) { console.error(e); status('Ошибка в сцене: ' + e.message + '. Нажмите «Новый запуск».'); paused = true; $('bPause').textContent = 'Дальше'; }
 }
 
 /* ===== Recording ===== */
@@ -213,7 +248,7 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 
 const h0 = location.hash.slice(1);
 if (CARDS.some(c => c.id === h0)) st.cur = h0;
-buildCards(); buildGlobals(); buildControls(); restart(); loadPreset();
+buildModes(); buildCards(); buildGlobals(); buildControls(); restart(); loadPreset();
 if (document.fonts) document.fonts.ready.then(() => { });
 requestAnimationFrame(frame);
 }
