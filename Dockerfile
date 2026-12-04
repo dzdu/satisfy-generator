@@ -1,14 +1,23 @@
-FROM golang:1.24-alpine AS build
+# syntax=docker/dockerfile:1
+FROM golang:1.24-alpine3.21 AS build
 WORKDIR /src
 COPY go.mod ./
-COPY . .
+RUN go mod download
+COPY main.go ./
+COPY internal ./internal
+COPY web ./web
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/satisfy-generator .
 
-FROM alpine:3.20
-RUN apk add --no-cache ffmpeg ca-certificates && adduser -D -u 10001 app && mkdir -p /data && chown app /data
+FROM alpine:3.21
+RUN apk add --no-cache ffmpeg ca-certificates \
+ && adduser -D -H -u 10001 app \
+ && mkdir -p /data \
+ && chown app:app /data
 COPY --from=build /out/satisfy-generator /usr/local/bin/satisfy-generator
-USER app
+USER 10001:10001
 ENV ADDR=:8080 DATA_DIR=/data
 VOLUME /data
 EXPOSE 8080
-CMD ["satisfy-generator"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/api/health || exit 1
+ENTRYPOINT ["satisfy-generator"]

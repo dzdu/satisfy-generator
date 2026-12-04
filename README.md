@@ -15,18 +15,35 @@ Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose 
 
 ## Architecture
 
-    main.go             Go server (stdlib only): static files + API
-    web/                Frontend, embedded into the binary via go:embed
-      index.html
-      style.css
-      core.js           shared physics, collisions, rendering, simulation loop
-      engines/*.js      one file per mode
-      i18n.js           translation helper (English is the source language)
-      i18n-ru.js        Russian translations
-      app.js            UI, recording, presets
-    tests/              headless tests (Node) + browser screenshots (Playwright)
+    main.go                 entry point: config, graceful shutdown
+    internal/
+      config/               environment variables
+      httpserver/           routes, handlers, middleware (security headers, rate limits)
+      presets/              shareable presets on disk (os.Root, path-confined)
+      convert/              WebM -> MP4 via ffmpeg
+      ratelimit/            per-client token bucket
+    web/                    frontend (plain ES modules, no build step), embedded via go:embed
+      index.html, style.css
+      src/core/             math, seeded RNG, physics, particles, drawing, fixed-step simulation loop
+      src/engines/<mode>/   one folder per mode: params, setup, step, draw, randomize, helpers
+      src/i18n/             translation helper (English is the source) + Russian dictionaries
+      src/app/              UI, player, audio, recording, presets, sharing; main.js is the entry point
+    tests/                  headless physics tests (Node), golden fingerprints, browser e2e (Playwright)
 
-Tests: `node tests/smoke.test.js`, `node tests/i18n.test.js`, `node tests/<mode>.test.js`.
+## Development
+
+    npm ci
+    npm run lint            # ESLint + Prettier
+    npm test                # all tests/*.test.js (invariants per mode, i18n, golden fingerprints)
+    node tests/e2e.js       # browser check (npx playwright install chromium)
+    go test ./internal/... . && golangci-lint run
+
+`tests/golden/scenes.json` fingerprints every scene. If you change physics on purpose, refresh it with
+`node tests/golden.test.js write` and mention it in the PR.
+
+CI (`.github/workflows/ci.yml`) runs on every pull request: ESLint/Prettier, all JS tests, browser e2e,
+gofmt/vet/tests with the race detector, golangci-lint, Trivy (vulnerabilities, secrets, misconfigurations),
+Checkov, and a Docker build that must become healthy in a read-only, no-capabilities container.
 
 ## API
 
@@ -87,12 +104,18 @@ Copyright 2026 dzdu
 ## Устройство
 
 ```
-main.go        Go-сервер (только stdlib): статика + API
-web/           фронтенд, вшивается в бинарник через go:embed
-  index.html
-  style.css
-  app.js       движок физики, сцены, UI, запись
+main.go                точка входа: конфиг, корректная остановка
+internal/              Go-пакеты: config, httpserver, presets, convert, ratelimit
+web/                   фронтенд (ES-модули без сборки), вшивается в бинарник через go:embed
+  src/core/            математика, RNG с сидом, физика, отрисовка, цикл симуляции
+  src/engines/<режим>/ папка на режим: params, setup, step, draw, randomize, helpers
+  src/i18n/            переводы (исходный язык английский) + русские словари
+  src/app/             интерфейс, плеер, звук, запись, пресеты; точка входа main.js
+tests/                 тесты физики (Node), эталонные отпечатки, e2e в браузере
 ```
+
+Проверки: `npm run lint`, `npm test`, `node tests/e2e.js`, `go test ./internal/... .`, `golangci-lint run`.
+CI гоняет их на каждый pull request вместе с Trivy, Checkov и сборкой Docker-образа.
 
 API:
 

@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  js:
+    name: JS lint + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint + Prettier
+        run: npm run lint
+      - name: Unit, invariant and golden tests
+        run: npm test
+
+  e2e:
+    name: Browser e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/e2e.js
+
+  go:
+    name: Go vet, tests, golangci-lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install ffmpeg (conversion tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: test -z "$(gofmt -l main.go internal)"
+      - run: go vet . ./internal/...
+      - run: go test -race -count=1 . ./internal/...
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.5.0
+
+  security:
+    name: Trivy + Checkov
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Trivy (vulnerabilities, secrets, misconfigurations)
+        run: >-
+          docker run --rm -v "$PWD:/src:ro" -w /src aquasec/trivy:0.58.2
+          fs --exit-code 1 --scanners vuln,secret,misconfig --skip-dirs node_modules .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Checkov
+        run: |
+          pip install --quiet checkov==3.4.14
+          checkov -d . --quiet --compact --skip-path node_modules
+
+  docker:
+    name: Docker build + health check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker build -t satisfy-generator:ci .
+      - name: Run hardened container and wait for healthy
+        run: |
+          docker run -d --name app --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges:true -v data:/data -p 8080:8080 satisfy-generator:ci
+          for i in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' app)" = healthy ] && break
+            sleep 2
+          done
+          docker inspect -f '{{.State.Health.Status}}' app | grep -qx healthy
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'src/app/main.js'
+          curl -fsS http://127.0.0.1:8080/api/health
+      - if: failure()
+        run: docker logs app

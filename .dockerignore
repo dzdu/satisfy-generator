@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+tests
+data
+.shots
+*.md
+Dockerfile
+docker-compose.yml
+vercel.json
+.vercelignore

@@ -1,0 +1,61 @@
+/* escape: UI parameters. */
+import { C_, R_, S_, TRAIL, palOpts } from '../../core/index.js';
+
+export const params = [
+  R_('rings', 'Ring count', 1, 80, 1),
+  R_('outerR', 'Outer radius', 250, 520, 5),
+  R_('innerR', 'Inner radius', 40, 300, 5),
+  R_('th', 'Ring thickness', 1, 40, 1),
+  S_('look', 'Ring style', [
+    ['solid', 'Solid'],
+    ['dashed', 'Dashed (segments)'],
+    ['lines', 'Fine lines (texture)'],
+    ['double', 'Double line'],
+    ['gradient', 'Circular gradient'],
+  ]),
+  C_('glow', 'Neon glow'),
+  R_('gaps', 'Gaps per ring (0 = durability only)', 0, 4, 1),
+  R_('gap', 'Gap size, °', 8, 120, 1),
+  S_('layout', 'Gap layout', [
+    ['spiral', 'Spiral (offset)'],
+    ['zigzag', 'Zigzag (opposite)'],
+    ['random', 'Scattered'],
+  ]),
+  R_('shift', 'Gap offset (spiral), °', 0, 180, 1),
+  S_('rotMode', 'Rotation', [
+    ['same', 'All one way'],
+    ['alt', 'Adjacent counter-rotate'],
+    ['accel', 'Speeds up each ring'],
+    ['osc', 'Wave sway'],
+  ]),
+  R_('spin', 'Rotation speed', 0, 4, 0.05),
+  R_('hp', 'Ring durability (hits, 0 = off)', 0, 12, 1),
+  C_('hpUp', 'Durability grows outward'),
+  R_('ballR', 'Ball size', 5, 60, 1),
+  R_('grow', 'Ball grows each ring', 0, 4, 0.5),
+  S_('ballColor', 'Ball color', [
+    ['white', 'White'],
+    ['ring', 'Broken ring color'],
+    ['palette', 'From palette'],
+  ]),
+  R_('balls', 'Starting balls', 1, 8, 1),
+  C_('split', 'Ball splits on breaking a ring'),
+  R_('maxBalls', 'Max balls', 2, 100, 1),
+  R_('grav', 'Gravity', 0, 3000, 10),
+  R_('kick', 'Min bounce speed', 0, 2000, 10),
+  R_('vmax', 'Max speed', 600, 3500, 50),
+  S_('brk', 'Ring break effect', [
+    ['dots', 'Crumbles into dots'],
+    ['shards', 'Shatters'],
+    ['fade', 'Dissolves'],
+    ['flash', 'Flash'],
+  ]),
+  S_('palette', 'Palette', palOpts),
+  S_('trailStyle', 'Trail style', [
+    ['line', 'Line'],
+    ['dots', 'Dots'],
+    ['comet', 'Comet'],
+  ]),
+  TRAIL,
+  C_('pitch', 'Pitch rises each ring'),
+];
