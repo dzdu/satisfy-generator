@@ -56,13 +56,14 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 function thumb(el) {
   try {
     const card = cardById(el.dataset.id), sim = makeSim(card.id, { ...card.def }, 12345, true);
-    for (let i = 0; i < 90; i++) advance(sim, 1 / 60);
+    for (let i = 0, n = (card.thumb || 1.5) * 60; i < n; i++) advance(sim, 1 / 60);
     const tc = el.querySelector('canvas').getContext('2d'), k = 200 / 1080;
     tc.fillStyle = '#0e0c12'; tc.fillRect(0, 0, 200, 200);
     tc.setTransform(k, 0, 0, k, 0, -(CY - 540) * k); sim.eng.draw(tc, sim, sim.p); tc.setTransform(1, 0, 0, 1, 0, 0);
   } catch (e) { console.warn('thumbnail', el.dataset.id, e); }
 }
-const MODE_NAMES = { escape: 'Rings', cascade: 'Cascade', traps: 'Traps', multipliers: 'Multipliers', glass: 'Glass', shaft: 'Shaft', smash: 'Smash', lasers: 'Lasers', grow: 'Grow' };
+const MODE_NAMES = { escape: 'Rings', cascade: 'Cascade', traps: 'Traps', multipliers: 'Multipliers', glass: 'Glass', shaft: 'Shaft', smash: 'Smash', lasers: 'Lasers', grow: 'Grow',
+  sand: 'Sand', domino: 'Dominoes', pendulum: 'Pendulums', maze: 'Maze', strings: 'String art' };
 let modeFilter = '';
 function buildModes() {
   const engs = [...new Set(CARDS.map(c => c.eng))];
