@@ -1,4 +1,77 @@
-# Генератор залипалок
+# Satisfying Animation Generator
+
+[![Satisfying Animation Generator](web/og.png)](https://www.satisfy-gen.online)
+
+[Try it out](https://www.satisfy-gen.online)
+
+Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose a scene, tweak the parameters (or hit **Random**), and record a vertical 1080×1920 video with sound.
+
+**Modes (42 scenes):** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow. The UI is in English, with a Russian switch (EN / RU).
+
+- **Deterministic physics:** fixed 1/240 s timestep and seed. The same seed produces the same trajectory (**Replay**).
+- **Real-time audio generation:** sound is generated on the fly using WebAudio and included in the recording.
+- **Browser-based recording:** recorded directly in the browser using MediaRecorder (1080×1920 canvas, 60 fps).
+- **Shareable presets:** share a preset as a link: `/?s=<encoded preset>#<scene>` on static hosting, or `/?p=<id>#<scene>` when the Go server is running.
+
+## Architecture
+
+    main.go             Go server (stdlib only): static files + API
+    web/                Frontend, embedded into the binary via go:embed
+      index.html
+      style.css
+      core.js           shared physics, collisions, rendering, simulation loop
+      engines/*.js      one file per mode
+      i18n.js           translation helper (English is the source language)
+      i18n-ru.js        Russian translations
+      app.js            UI, recording, presets
+    tests/              headless tests (Node) + browser screenshots (Playwright)
+
+Tests: `node tests/smoke.test.js`, `node tests/i18n.test.js`, `node tests/<mode>.test.js`.
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/health` | Returns `{"ok":true,"ffmpeg":true}` |
+| POST | `/api/presets` | Saves `{scene, params, global, seed}` and returns `{"id":"…"}` |
+| GET | `/api/presets/{id}` | Retrieves a preset |
+| POST | `/api/convert` | Accepts a recording (WebM/MP4) and returns an MP4 (H.264 + AAC, faststart) |
+
+The server works without ffmpeg. In that case, the conversion endpoint returns 501, and the MP4 button is hidden.
+
+## Getting Started
+
+    go run .                     # http://localhost:8080
+    # or
+    docker compose up -d --build
+
+Environment variables: `ADDR` (`:8080`), `DATA_DIR` (`./data`), `MAX_UPLOAD_MB` (300), `CONVERT_CONCURRENCY` (2), `FFMPEG` (path to ffmpeg), `TRUST_PROXY=1` (use the client IP from `X-Real-IP` when running behind nginx).
+
+Configure nginx/Caddy to proxy all requests to `:8080`. For video conversion, increase the request body size limit:
+
+    client_max_body_size 300m;
+
+## Vercel (Static Hosting Only)
+
+All processing happens in the browser, so the website can be deployed as a static site. Set the output directory to `web` in `vercel.json`. No build step is required.
+
+Without the Go server, preset links encode parameters directly in the URL (`?s=…`), and the **Export to MP4** button is hidden. Chrome, Edge, and Safari can record MP4 directly, while Firefox records WebM.
+
+To deploy via vercel.com/new:
+
+Import repository → Framework Preset: **Other** → Deploy (settings are read from `vercel.json`).
+
+Alternatively, deploy from the command line:
+
+    npx vercel --prod
+
+## License
+
+[Apache License 2.0](LICENSE). Free to use, modify, and distribute, including for commercial purposes, provided copyright notices are retained (see [NOTICE](NOTICE)).
+
+Copyright 2026 dzdu
+
+# ru
 
 Физические «залипательные» анимации для Shorts / Reels / TikTok: выбираешь сцену,
 крутишь параметры (или жмёшь «Рандом») и записываешь вертикальное видео 1080×1920 со звуком.

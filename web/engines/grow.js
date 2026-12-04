@@ -1,4 +1,4 @@
-/* Mode: grow (Рост).
+/* Mode: grow.
    Balls bounce inside a container and keep GROWING. Overlaps are resolved with mass-weighted
    position-based relaxation (several passes over a per-step pair list); a ball that is squeezed
    stops growing, so the pack fills the space without explosions. When the fill target is reached
@@ -209,19 +209,19 @@ function release(S, p) { // end of the collapse animation: send everything flyin
 /* ---------- engine ---------- */
 const E = {
   params: [
-    S_('shape', 'Форма', [['circle', 'Круг'], ['square', 'Квадрат'], ['hex', 'Шестиугольник'], ['heart', 'Сердце']]),
-    R_('n', 'Шаров', 6, 300, 1),
-    S_('spawn', 'Появление', [['all', 'Все сразу'], ['stream', 'По одному']]),
-    S_('sizes', 'Размеры', [['equal', 'Одинаковые'], ['random', 'Разные'], ['group', 'По цвету']]),
-    S_('curve', 'Рост', [['linear', 'Равномерный'], ['accel', 'С ускорением'], ['pulse', 'Пульсами']]),
-    R_('time', 'Время заполнения, с', 6, 40, 1),
-    R_('fill', 'Плотность заполнения', .6, .88, .01),
-    R_('speed', 'Скорость шаров', 0, 600, 10),
-    R_('jamT', 'Напряжение перед взрывом, с', .5, 4, .1),
-    S_('collapse', 'Финал', [['implode', 'Схлопывание и взрыв'], ['shatter', 'Стекло вдребезги'], ['pop', 'Лопается пузырь'], ['fall', 'Раскрывается, всё падает']]),
-    S_('palette', 'Палитра', palOpts),
-    S_('color', 'Цвет шаров', [['rand', 'Случайный'], ['size', 'По размеру']]),
-    C_('ring', 'Индикатор заполнения по контуру'),
+    S_('shape', 'Shape', [['circle', 'Circle'], ['square', 'Square'], ['hex', 'Hexagon'], ['heart', 'Heart']]),
+    R_('n', 'Ball count', 6, 300, 1),
+    S_('spawn', 'Spawn', [['all', 'All at once'], ['stream', 'One by one']]),
+    S_('sizes', 'Sizes', [['equal', 'Equal'], ['random', 'Mixed'], ['group', 'By color']]),
+    S_('curve', 'Grow', [['linear', 'Steady'], ['accel', 'Accelerating'], ['pulse', 'Pulsing']]),
+    R_('time', 'Fill time, s', 6, 40, 1),
+    R_('fill', 'Fill density', .6, .88, .01),
+    R_('speed', 'Ball speed', 0, 600, 10),
+    R_('jamT', 'Tension before blast, s', .5, 4, .1),
+    S_('collapse', 'Finale', [['implode', 'Collapse and explode'], ['shatter', 'Shattering glass'], ['pop', 'Bubble pop'], ['fall', 'Opens, everything falls']]),
+    S_('palette', 'Palette', palOpts),
+    S_('color', 'Ball color|3', [['rand', 'Random|3'], ['size', 'By size']]),
+    C_('ring', 'Fill indicator on outline'),
     TRAIL,
   ],
   init(S, p) {
@@ -440,13 +440,13 @@ E.randomize = (card, rng) => {
 const base = { shape: 'circle', n: 70, spawn: 'all', sizes: 'random', curve: 'linear', time: 16, fill: .8, speed: 300, jamT: 1.8,
   collapse: 'implode', palette: 'rainbow', color: 'rand', ring: true, trail: '10' };
 Z.register('grow', E, [
-  { id: 'grow', title: 'Шары растут, пока не взорвутся', name: 'Рост: взрыв', desc: 'Шары растут, пока не займут весь круг. Пространство схлопывается в точку — и всё разлетается.',
+  { id: 'grow', title: 'They grow until they explode', name: 'Grow: Blast', desc: 'Balls grow until they fill the circle, then everything collapses to a point and explodes.',
     def: { ...base } },
-  { id: 'growheart', title: 'Сердце наполняется до краёв', name: 'Рост: сердце', desc: 'Шарики появляются по одному и растут внутри сердца, цвет меняется с размером. Когда места не остаётся — сердце лопается, как пузырь.',
+  { id: 'growheart', title: 'The heart fills to the brim', name: 'Grow: Heart', desc: 'Balls appear one by one and grow inside a heart, changing color with size. When it\'s full, the heart pops like a bubble.',
     def: { ...base, shape: 'heart', spawn: 'stream', n: 110, sizes: 'random', color: 'size', palette: 'candy', collapse: 'pop', time: 18, fill: .8 } },
-  { id: 'growglass', title: 'Стекло не выдержит', name: 'Рост: стекло', desc: 'Шестиугольная колба, рост с ускорением. На пике давления стекло разлетается вдребезги.',
+  { id: 'growglass', title: 'The glass won\'t hold', name: 'Grow: Glass', desc: 'A hexagonal flask with accelerating growth. At peak pressure the glass shatters.',
     def: { ...base, shape: 'hex', n: 140, curve: 'accel', palette: 'ice', collapse: 'shatter', time: 15, fill: .8, jamT: 2.2 } },
-  { id: 'growpulse', title: 'Растут в такт', name: 'Рост: пульс', desc: 'Квадрат, цвет — это размер. Шары растут толчками, как сердцебиение, а в конце коробка раскрывается и всё высыпается.',
+  { id: 'growpulse', title: 'Growing to the beat', name: 'Grow: Pulse', desc: 'A square where color means size. Balls grow in heartbeat pulses, then the box opens and everything spills out.',
     def: { ...base, shape: 'square', n: 60, sizes: 'group', curve: 'pulse', palette: 'sunset', collapse: 'fall', time: 16, fill: .82, speed: 240 } },
 ]);
 })(globalThis.Z);

@@ -1,4 +1,4 @@
-/* Mode: glass (Стекло и множители).
+/* Mode: glass (glass and multipliers).
    A round neon arena with nested half-rings ("U" bowls). Multiplier coins (xN) sit on the rings; a ball that
    passes through a coin is cloned (xN, once per ball per coin). The biggest coins are behind a translucent blue
    GLASS sheet. Balls bounce off intact glass; every hard hit knocks out a jagged, irregular chunk (≈`chip`% of the
@@ -14,8 +14,8 @@ const CELL = 4, GW = W / CELL, GH = H / CELL, BW = Math.ceil(GW / 8), BH = Math.
 const AR = 490, ATH = 6, COIN = 44, VMAX = 1300, CHIPV = 110, MAXT = 35, IDLE = 1.5, COOL = .25, PACE = 24;
 const COINC = { 2: '#b9f2c6', 3: '#cbbaf4', 4: '#86ddd0', 5: '#e9e1cf', 7: '#f4a4ca', 10: '#ffc48e', 15: '#ffe07a', 20: '#ff9f8e' };
 const VALS = { low: [[2, 3], [4, 5, 7]], mid: [[2, 3, 4], [5, 7, 10]], high: [[3, 4, 5], [7, 10, 15]] };
-const NEON = [['#4fd9ea', 'Бирюзовый'], ['#b38bff', 'Фиолетовый'], ['#7dff9a', 'Салатовый'], ['#ffcf5a', 'Золотой'], ['#ff6fb5', 'Розовый']];
-const BALLS = [['#ff2a2a', 'Красные'], ['#ffd23a', 'Жёлтые'], ['#ffffff', 'Белые'], ['#6dff6a', 'Зелёные'], ['#ff5ad1', 'Розовые'], ['#3fb6ff', 'Синие']];
+const NEON = [['#4fd9ea', 'Turquoise'], ['#b38bff', 'Purple'], ['#7dff9a', 'Lime|2'], ['#ffcf5a', 'Gold'], ['#ff6fb5', 'Pink|2']];
+const BALLS = [['#ff2a2a', 'Red'], ['#ffd23a', 'Yellow'], ['#ffffff', 'White|2'], ['#6dff6a', 'Green'], ['#ff5ad1', 'Pink'], ['#3fb6ff', 'Blue']];
 
 /* ---------- jagged outlines ---------- */
 function zig(pts, x0, y0, x1, y1, step, amp) { // jagged polyline from (x0,y0) to (x1,y1), endpoints excluded
@@ -236,14 +236,14 @@ const E = {
   interp: true,
   CELL, GW, GH, AR, COIN,
   params: [
-    S_('layout', 'Где стекло', [['right', 'Правая половина'], ['bottom', 'Низ'], ['ring', 'Кольцо'], ['core', 'Центр']]),
-    R_('arcs', 'Полуколец', 4, 6, 1), R_('sway', 'Качание полуколец', 0, .6, .01), R_('spin', 'Вращение полуколец', 0, 1.2, .05),
-    S_('vals', 'Множители', [['low', 'x2…x7'], ['mid', 'x2…x10'], ['high', 'x3…x15']]), R_('coins', 'Монет-множителей', 4, 10, 1),
-    S_('side', 'Пушка', [['auto', 'Случайно'], ['left', 'Слева'], ['right', 'Справа']]), R_('shot', 'Сила выстрела', 600, 1300, 10), R_('burst', 'Скорость вылета из множителя', 300, 1100, 10),
-    R_('chip', 'Размер осколка, % стекла', 1, 10, .5), R_('hard', 'Ударов на один откол', 1, 3, 1),
-    R_('ballR', 'Размер шарика', 9, 18, 1), R_('grav', 'Гравитация', 700, 2200, 10), R_('bounce', 'Упругость', .1, .8, .01),
-    R_('maxBalls', 'Максимум шариков', 100, 800, 10),
-    S_('ball', 'Цвет шариков', BALLS), S_('neon', 'Цвет арены', NEON), TRAIL,
+    S_('layout', 'Glass position', [['right', 'Right half'], ['bottom', 'Bottom'], ['ring', 'Ring'], ['core', 'Center']]),
+    R_('arcs', 'Half-ring count', 4, 6, 1), R_('sway', 'Half-ring sway', 0, .6, .01), R_('spin', 'Half-ring rotation', 0, 1.2, .05),
+    S_('vals', 'Multipliers', [['low', 'x2…x7'], ['mid', 'x2…x10'], ['high', 'x3…x15']]), R_('coins', 'Multiplier coins', 4, 10, 1),
+    S_('side', 'Cannon', [['auto', 'Random|2'], ['left', 'Left'], ['right', 'Right']]), R_('shot', 'Shot power', 600, 1300, 10), R_('burst', 'Multiplier exit speed', 300, 1100, 10),
+    R_('chip', 'Shard size, % of glass', 1, 10, .5), R_('hard', 'Hits per chip', 1, 3, 1),
+    R_('ballR', 'Ball size', 9, 18, 1), R_('grav', 'Gravity', 700, 2200, 10), R_('bounce', 'Bounciness', .1, .8, .01),
+    R_('maxBalls', 'Max balls', 100, 800, 10),
+    S_('ball', 'Ball color|2', BALLS), S_('neon', 'Arena color', NEON), TRAIL,
   ],
   init(S, p) {
     S.lay = ['right', 'bottom', 'ring', 'core'].includes(p.layout) ? p.layout : 'right';
@@ -358,7 +358,7 @@ const E = {
     S.sfx(15, .5);
   },
   done: S => !!S.fin && S.balls.length === 0 && S.t - S.fin > 2,
-  count: S => `Шариков: ${S.balls.length}`,
+  count: S => Z.t('Balls: {n}', { n: S.balls.length }),
   draw(c, S, p) {
     c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
     const neon = S.neon;
@@ -457,17 +457,17 @@ E.randomize = (card, rng) => {
 const base = { layout: 'right', arcs: 5, sway: .3, spin: 0, vals: 'low', coins: 9, side: 'auto', shot: 820, burst: 680, chip: 5, hard: 1, ballR: 15, grav: 1000,
   bounce: .55, maxBalls: 360, ball: '#ff2a2a', neon: '#4fd9ea', trail: '0' };
 Z.register('glass', E, [
-  { id: 'glass', title: 'Разбей стекло — там x7', name: 'Стекло: половина',
-    desc: 'Один шарик вылетает сбоку. Монета xN превращает его в N шариков, а правая половина арены закрыта стеклом — шарики откалывают куски и добираются до крупных множителей.',
+  { id: 'glass', title: 'Break the glass, x7 is behind it', name: 'Glass: Half',
+    desc: 'One ball launches from the side. An xN coin turns it into N balls; the right half is behind glass that they chip away to reach the big multipliers.',
     def: { ...base } },
-  { id: 'glassfloor', title: 'Стеклянное дно', name: 'Стекло: дно',
-    desc: 'Пушка сбоку стреляет одним шариком. Множители размножают шарики, а самые крупные лежат под стеклом на дне — его выкалывают по кусочку.',
+  { id: 'glassfloor', title: 'The glass floor', name: 'Glass: Floor',
+    desc: 'A side cannon fires one ball. Multipliers clone it, and the biggest ones sit under a glass floor that gets chipped away bit by bit.',
     def: { ...base, layout: 'bottom', vals: 'mid', coins: 8, ball: '#ffd23a', neon: '#b38bff', chip: 4, maxBalls: 560 } },
-  { id: 'glassring', title: 'Кольцо из стекла', name: 'Стекло: кольцо',
-    desc: 'Один выстрел сбоку, полукольца вращаются, середину опоясывает стеклянное кольцо. Каждая монета xN выпускает N шариков, внутри — самый большой множитель.',
+  { id: 'glassring', title: 'The glass ring', name: 'Glass: Ring',
+    desc: 'One shot from the side, spinning half-rings and a glass ring around the center. Each xN coin releases N balls; the biggest multiplier waits inside.',
     def: { ...base, layout: 'ring', arcs: 6, spin: .3, sway: 0, vals: 'mid', coins: 8, ball: '#ffffff', ballR: 12, chip: 4, hard: 1, maxBalls: 500 } },
-  { id: 'glasscore', title: 'Стеклянное ядро', name: 'Стекло: ядро',
-    desc: 'Один шарик вылетает сбоку, монеты xN размножают его. Центр арены — стеклянный диск с самым крупным множителем внутри.',
+  { id: 'glasscore', title: 'The glass core', name: 'Glass: Core',
+    desc: 'One ball launches from the side and xN coins multiply it. The center is a glass disc with the biggest multiplier inside.',
     def: { ...base, layout: 'core', arcs: 6, spin: .3, sway: 0, vals: 'mid', coins: 10, ball: '#6dff6a', neon: '#ffcf5a', ballR: 12, chip: 4, hard: 1, maxBalls: 500 } },
 ]);
 })(globalThis.Z);
