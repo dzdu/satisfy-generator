@@ -3,7 +3,7 @@
    A ball multiplies when squeezed between two traps (touches walls of two different traps almost at once),
    or — optionally — when it flies inside a trap, or on each bounce inside a trap.
    Every split is visible: pieces are placed side by side (never on top of each other), fly apart in a fan,
-   flash, pop, emit particles and a floating "+1" / "×2" label. */
+   flash, pop and emit particles (no text is drawn). */
 (function (Z) {
 'use strict';
 const { CX, CY, TAU, ARENA, rnd, rr, wrap, clamp, pal, palOpts, kick, wallIn, collideAll, burst, drawParts, trail, drawBall, R_, S_, C_, TRAIL } = Z;
@@ -11,8 +11,8 @@ const { CX, CY, TAU, ARENA, rnd, rr, wrap, clamp, pal, palOpts, kick, wallIn, co
 const VMAX = 1700;      // speed cap (px/s): keeps per-step travel well below wall thickness + radius
 const WIN = 0.2;        // squeeze window: touching two different traps within this time = squeezed
 const SQZ = 3;        // ...or touching one trap while the other trap's wall is closer than (SQZ-1)·r
-const T_TXT = 0.9, T_RING = 0.45, T_POP = 0.22;
-const MAX_TXT = 18, MAX_RING = 70, MAX_PARTS = 1400;
+const T_RING = 0.45, T_POP = 0.22;
+const MAX_RING = 70, MAX_PARTS = 1400;
 
 /* ===== Geometry ===== */
 // Gaps of an arc trap, widened by the finale "opening" (t.open 0..1 → arc vanishes).
@@ -93,7 +93,7 @@ function hitTrap(b, t) {
 
 /* ===== Helpers ===== */
 // Is ball b close to trap t's wall (arcs) or inside the sweep circle of its rotating bars? → "between" two traps
-const near = (b, t) => t.bars ? Math.hypot(b.x - t.x, b.y - t.y) < t.R + t.ht + b.r * SQZ : penTrap(b.x, b.y, b.r * SQZ, t) > 0;
+const near = (b, t, q) => { const m = Math.max(b.r, 9) * q; return t.bars ? Math.hypot(b.x - t.x, b.y - t.y) < t.R + t.ht + m : penTrap(b.x, b.y, m, t) > 0; };
 const radOf = (S, p, g) => Math.max(S.rMin, S.r0 * Math.pow(1 - p.shrink, g));
 function colOf(S, p, g, k) {
   if (p.colorMode === 'rand') return pal(p.palette, rnd());
@@ -113,6 +113,14 @@ function crowded(S, b, x, y, r) {
   for (const L of [S.balls, S.add]) for (const o of L) if (o !== b && Math.abs(o.x - x) < r + o.r && Math.abs(o.y - y) < r + o.r && Math.hypot(o.x - x, o.y - y) < (r + o.r) * .95) return true;
   return false;
 }
+function sibling(b, o) {
+  const dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy), m = b.r + o.r;
+  if (d >= m) return;
+  const nx = d > 1e-6 ? dx / d : 1, ny = d > 1e-6 ? dy / d : 0, ov = (m - d) / 2;
+  b.x -= nx * ov; b.y -= ny * ov; o.x += nx * ov; o.y += ny * ov;
+  const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny;
+  if (vn < 0) { b.vx += vn * nx; b.vy += vn * ny; o.vx -= vn * nx; o.vy -= vn * ny; }
+}
 /* Split ball b (it touched trap k). Pieces are placed side by side along an axis and fly apart. */
 function multiply(S, p, b, k) {
   const room = p.maxBalls - S.balls.length - S.add.length;
@@ -122,7 +130,7 @@ function multiply(S, p, b, k) {
   const va = sp > 1 ? Math.atan2(b.vy, b.vx) : rnd() * TAU;
   sp = clamp(sp, Math.max(p.kick, 450), VMAX * .9);
   let pts = null, ax = 0;
-  const off = nr * 2.35, crowd = p.collide;
+  const off = nr * 2.35, crowd = p.collide && !(b.pend != null && S.t - b.pendT > .15);
   for (let tr = 0; tr < 24 && !pts; tr++) {
     const sc = tr < 12 ? 1 : .86;
     ax = va + Math.PI / 2 + (tr % 12) * Math.PI / 12 * (tr % 2 ? -1 : 1);
@@ -155,14 +163,9 @@ function multiply(S, p, b, k) {
   // effects
   S.muls++; S.lastMul = S.t;
   const t = S.traps[k]; if (t) t.fl = 1;
-  const total = S.balls.length + S.add.length;
-  const rings = S.fx.filter(f => f.k === 'ring').length, txts = S.fx.length - rings;
+  const rings = S.fx.length;
   if (rings < MAX_RING) S.fx.push({ k: 'ring', x: b.x, y: b.y, t: S.t, c: b.c, r: nr });
-  if (p.labels !== 'none' && txts < MAX_TXT) {
-    const s = p.labels === 'plus' ? `+${n}` : p.labels === 'total' ? `${total}` : `×${m}`;
-    S.fx.push({ k: 'txt', x: clamp(b.x, 120, 960), y: b.y - nr - 18, t: S.t, s, c: b.c });
-  }
-  if (S.parts.length < MAX_PARTS) burst(S, b.x, b.y, 7, b.c, 320, 7, .45);
+  if (S.parts.length < MAX_PARTS) burst(S, b.x, b.y, 12, b.c, 420, 8, .5);
   S.sfx(5 + (S.muls % 11), .2);
   return true;
 }
@@ -179,6 +182,24 @@ function startFinale(S, p) {
 function aim(b, tx, ty, g, v) {
   const dx = tx - b.x, dy = ty - b.y, T = Math.max(.25, Math.hypot(dx, dy) / v);
   b.vx = dx / T; b.vy = dy / T - .5 * g * T;
+}
+/* Where to throw a ball so that it soon multiplies. */
+function target(S, p, b) {
+  const nt = S.traps.length, pp = pinchPoints(S);
+  if (p.rule === 'squeeze' && pp.length) {
+    const q = pp[Math.floor(rnd() * pp.length)];
+    if (!S.traps[0].bars) return q;
+    // rollers: aim inside the sweep circle next to the pinch, where an arm is sure to hit
+    const t = S.traps.reduce((a, o) => Math.hypot(o.x - q[0], o.y - q[1]) < Math.hypot(a.x - q[0], a.y - q[1]) ? o : a);
+    const dx = q[0] - t.x, dy = q[1] - t.y, d = Math.hypot(dx, dy) || 1;
+    return [t.x + dx / d * t.R * .75, t.y + dy / d * t.R * .75];
+  }
+  const t = S.traps[Math.floor(rnd() * nt)];
+  if (t.bars) return [t.x, t.y];
+  // through the gap: where the gap will be when the ball arrives
+  const T = Math.hypot(t.x - b.x, t.y - b.y) / 900, g = t.gaps[Math.floor(rnd() * t.gaps.length)];
+  const a = t.rot + g.c + t.w * T;
+  return [t.x + Math.cos(a) * t.R * .45, t.y + Math.sin(a) * t.R * .45];
 }
 /* Squeeze targets for the anti-stall nudge: the pinch point between adjacent traps. */
 function pinchPoints(S) {
@@ -205,7 +226,6 @@ const E = {
     R_('spin', 'Скорость вращения', 0, 5, .05),
     S_('rule', 'Когда размножается', [['squeeze', 'Зажат между ловушками'], ['enter', 'Влетел внутрь ловушки'], ['bounce', 'Каждый отскок внутри']]),
     R_('split', 'Делится на', 2, 4, 1), R_('cool', 'Пауза между делениями, с', .05, 2, .05),
-    S_('labels', 'Подпись', [['times', '×2'], ['plus', '+1'], ['total', 'Номер шарика'], ['none', 'Без подписи']]),
     S_('colorMode', 'Цвет клонов', [['gen', 'По поколениям'], ['rand', 'Случайный'], ['trap', 'Цвет ловушки'], ['same', 'Один цвет']]),
     R_('shrink', 'Уменьшение с поколением', 0, .3, .01),
     R_('ballR', 'Размер шарика', 5, 40, 1), R_('start', 'Шариков в начале', 1, 3, 1),
@@ -251,12 +271,14 @@ const E = {
       const b = mkBall(S, p, x, y, 0, -1, Math.cos(a) * v, Math.sin(a) * v); b.cd = 0; b.born = -9;
       if (i === 0 && p.rule === 'bounce') {   // first ball starts inside a trap: bounces there multiply
         const t = S.traps[0];
-        for (let tr = 0; tr < 40; tr++) { const a = rnd() * TAU, d = rnd() * (t.R - t.ht - S.r0 * 1.5); const nx = t.x + Math.cos(a) * d, ny = t.y + Math.sin(a) * d; if (free(S, nx, ny, S.r0 * 1.2)) { b.x = nx; b.y = ny; b.vx = Math.cos(a) * 500; b.vy = Math.sin(a) * 500; break; } }
+        const away = t.rot + (t.bars ? rnd() * TAU : t.gaps.length > 1 ? Math.PI / 2 : Math.PI);   // head for solid wall, not the gap
+        for (let tr = 0; tr < 40; tr++) { const a = rnd() * TAU, d = rnd() * (t.R - t.ht - S.r0 * 1.5) * .5; const nx = t.x + Math.cos(a) * d, ny = t.y + Math.sin(a) * d; if (free(S, nx, ny, S.r0 * 1.2)) { b.x = nx; b.y = ny; b.vx = Math.cos(away) * 600; b.vy = Math.sin(away) * 600; break; } }
       }
-      if (i === 0 && p.rule === 'enter') { const t = S.traps[Math.floor(rnd() * S.traps.length)]; aim(b, t.x, t.y, p.grav, 700); }
+      if (i === 0 && p.rule === 'enter') { const tg = target(S, p, b); aim(b, tg[0], tg[1], p.grav, 900); }
       if (i === 0 && p.rule === 'squeeze') {   // first ball heads for the pinch, so the show starts right away
         const pp = pinchPoints(S).sort((u, w) => u[1] - w[1]);
-        if (pp.length) aim(b, pp[0][0], pp[0][1], p.grav, 600);
+        if (S.traps[0].bars) { const tg = target(S, p, b); aim(b, tg[0], tg[1], p.grav, 700); }
+        else if (pp.length) aim(b, pp[0][0], pp[0][1], p.grav, 600);
       }
       S.balls.push(b);
     }
@@ -303,9 +325,12 @@ const E = {
       b.x += b.vx * h; b.y += b.vy * h;
     }
     if (p.collide || (fin && p.finale === 'open')) collideAll(S.balls, .9);
+    else for (const b of S.balls) if (b.par && now - b.born < .3) sibling(b, b.par);   // fresh pieces always bounce off each other
     // walls + multiplication rules
     S.add.length = 0;
     const rule = p.rule, nt = S.traps.length;
+    // pacing: if nothing multiplied for longer than expected for this many balls, widen the squeeze zone gradually
+    const stall = now - S.lastMul - Math.max(.6, 2 / S.balls.length), sqz = SQZ + clamp(stall * 1.5, 0, 7);
     for (const b of S.balls) {
       let mask = 0, inner = 0, arena = false;
       for (let pass = 0; pass < 2; pass++) {
@@ -320,7 +345,7 @@ const E = {
         for (let k = 0; k < nt; k++) if (mask & (1 << k)) {
           if (!(b.cm & (1 << k))) S.sfx(2 + k * 2, .07);
           if (rule === 'squeeze') for (let j = 0; j < nt; j++)
-            if (j !== k && ((mask & (1 << j)) || now - b.lc[j] < WIN || near(b, S.traps[j]))) ev = k;
+            if (j !== k && ((mask & (1 << j)) || now - b.lc[j] < WIN || near(b, S.traps[j], sqz))) ev = k;
           if (rule === 'bounce' && (inner & (1 << k)) && !(b.cm & (1 << k))) ev = k;
         }
         for (let k = 0; k < nt; k++) if (mask & (1 << k)) b.lc[k] = now;
@@ -337,14 +362,16 @@ const E = {
     if (S.add.length) { S.balls.push(...S.add); S.add.length = 0; }
     if (!fin && S.balls.length >= p.maxBalls) startFinale(S, p);
     // anti-stall: if nothing multiplied for a while, toss a ball towards a pinch / trap
-    if (!fin && now - Math.max(S.lastMul, S.nudgeT) > 3 && S.balls.length) {
+    if (!fin && now - Math.max(S.lastMul, S.nudgeT) > 2 && S.balls.length) {
       S.nudgeT = now;
-      const b = S.balls[Math.floor(rnd() * S.balls.length)], pp = pinchPoints(S);
-      const tg = rule === 'enter' || !pp.length ? (t => [t.x, t.y])(S.traps[Math.floor(rnd() * nt)]) : pp[Math.floor(rnd() * pp.length)];
-      aim(b, tg[0], tg[1], p.grav, 900);
+      for (let i = Math.ceil(S.balls.length / 12); i > 0; i--) {
+        const b = S.balls[Math.floor(rnd() * S.balls.length)], tg = target(S, p, b);
+        aim(b, tg[0], tg[1], p.grav, 900);
+      }
     }
+
     // effects lifetime
-    if (S.fx.length) S.fx = S.fx.filter(f => now - f.t < (f.k === 'txt' ? T_TXT : f.big ? 1 : T_RING));
+    if (S.fx.length) S.fx = S.fx.filter(f => now - f.t < (f.big ? 1 : T_RING));
   },
   done(S, p) {
     if (S.fin == null) return S.t > 110;
@@ -379,13 +406,17 @@ const E = {
       if (t.bars) { c.globalAlpha = ga; c.fillStyle = t.c; c.beginPath(); c.arc(t.x, t.y, t.ht * 1.8, 0, TAU); c.fill(); c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.arc(t.x, t.y, t.ht * .8, 0, TAU); c.fill(); }
       c.globalAlpha = 1;
     }
-    // flash rings
-    for (const f of S.fx) if (f.k === 'ring') {
+    // flash rings (additive, so they read as light)
+    c.globalCompositeOperation = 'lighter';
+    for (const f of S.fx) {
       const k = (now - f.t) / (f.big ? 1 : T_RING); if (k < 0 || k > 1) continue;
-      c.globalAlpha = (1 - k) * (f.big ? .7 : .9); c.strokeStyle = f.c; c.lineWidth = (f.big ? 14 : 5) * (1 - k) + 1;
-      c.beginPath(); c.arc(f.x, f.y, f.big ? 60 + k * 500 : f.r * (1.3 + k * 3.2), 0, TAU); c.stroke();
+      if (f.big) { c.globalAlpha = (1 - k) * .7; c.strokeStyle = f.c; c.lineWidth = 14 * (1 - k) + 1; c.beginPath(); c.arc(f.x, f.y, 60 + k * 500, 0, TAU); c.stroke(); continue; }
+      // split flash: soft glow disc + expanding ring
+      c.globalAlpha = (1 - k) * .45; c.fillStyle = f.c; c.beginPath(); c.arc(f.x, f.y, f.r * (1.5 + 2.5 * Math.sqrt(k)), 0, TAU); c.fill();
+      c.globalAlpha = 1 - k; c.strokeStyle = '#fff'; c.lineWidth = 7 * (1 - k) + 1.5;
+      c.beginPath(); c.arc(f.x, f.y, f.r * (1.4 + k * 5), 0, TAU); c.stroke();
     }
-    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     drawParts(c, S);
     for (const b of S.balls) trail(c, b);
     for (const b of S.balls) {
@@ -394,17 +425,6 @@ const E = {
         const r0 = b.r; b.r = r0 * (1 + .55 * (1 - k)); drawBall(c, b, p.glow); b.r = r0;
         c.globalAlpha = (1 - k) * .85; c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, r0 * (1 + .55 * (1 - k)), 0, TAU); c.fill(); c.globalAlpha = 1;
       } else drawBall(c, b, p.glow);
-    }
-    // floating labels
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 46px Unbounded, system-ui, sans-serif'; c.lineJoin = 'round';
-    for (const f of S.fx) if (f.k === 'txt') {
-      const k = (now - f.t) / T_TXT; if (k < 0 || k > 1) continue;
-      const y = f.y - 95 * Math.sqrt(k), s = 1 + .35 * Math.max(0, 1 - k * 5);
-      c.globalAlpha = k < .7 ? 1 : (1 - k) / .3;
-      c.save(); c.translate(f.x, y); c.scale(s, s);
-      c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.75)'; c.strokeText(f.s, 0, 0); c.fillStyle = '#fff'; c.fillText(f.s, 0, 0);
-      c.lineWidth = 2.5; c.strokeStyle = f.c; c.strokeText(f.s, 0, 0);
-      c.restore();
     }
     c.globalAlpha = 1;
   },
@@ -416,23 +436,24 @@ const E = {
     const n = pick([2, 2, 3, 3, 4]);
     const layout = n === 2 ? pick(['axis', 'axis', 'vaxis', 'ring']) : pick(['axis', 'vaxis', 'ring', 'ring']);
     const ballR = I(7, 16);
-    const pinch = bar ? Math.round(R(2.6, 4.5) * ballR) : rng() < .6 ? -I(15, 90) : Math.round(R(2.6, 4) * ballR);
+    const pinch = bar ? Math.round(R(1.5, 2.6) * ballR) : rng() < .6 ? -I(15, 90) : Math.round(R(2.6, 4) * ballR);
     const rule = bar ? pick(['squeeze', 'squeeze', 'bounce']) : pick(['squeeze', 'squeeze', 'enter', 'bounce']);
+    const collide = rng() < .35;
     return {
       n, layout, shape, trapR: 2 * I(50, 100), pinch, th: I(6, 16), gap: I(60, 140),
-      spinMode: pick(['counter', 'counter', 'same', 'pulse', 'swing']), spin: Math.round(R(.6, 2.6) * 20) / 20,
+      spinMode: pick(['counter', 'counter', 'same', 'pulse', 'swing']), spin: Math.round((bar ? R(2.2, 3.6) : R(.8, 2.6)) * 20) / 20,
       rule, split: pick([2, 2, 2, 3]), cool: Math.round(R(.25, .8) * 20) / 20,
-      labels: pick(['times', 'plus', 'total']), colorMode: pick(['gen', 'gen', 'rand', 'trap']),
+      colorMode: pick(['gen', 'gen', 'rand', 'trap']),
       shrink: rng() < .5 ? 0 : Math.round(R(.03, .12) * 100) / 100, ballR, start: pick([1, 1, 2]),
-      grav: rng() < .25 ? 0 : r10(R(300, 1400)), kick: r10(R(500, 950)), maxBalls: pick([120, 150, 200, 250, 300]),
-      finale: pick(['open', 'pop', 'swirl']), collide: rng() < .35, palette: pick(palOpts.map(o => o[0])), glow: rng() < .7,
+      grav: rng() < .25 ? 0 : r10(R(300, collide ? 700 : 1400)), kick: r10(R(collide ? 700 : 500, 950)), maxBalls: pick([120, 150, 200, 250, 300]),
+      finale: pick(['open', 'pop', 'swirl']), collide, palette: pick(palOpts.map(o => o[0])), glow: rng() < .7,
       trail: pick(['0', '0', '10']),
     };
   },
 };
 
 const BASE = { n: 2, layout: 'axis', shape: 'c', trapR: 160, pinch: -36, th: 10, gap: 100, spinMode: 'counter', spin: 1.4, rule: 'squeeze',
-  split: 2, cool: .45, labels: 'times', colorMode: 'gen', shrink: 0, ballR: 11, start: 1, grav: 900, kick: 750, maxBalls: 250,
+  split: 2, cool: .45, colorMode: 'gen', shrink: 0, ballR: 11, start: 1, grav: 900, kick: 750, maxBalls: 250,
   finale: 'open', collide: false, palette: 'candy', glow: true, trail: '0' };
 
 Z.register('traps', E, [
@@ -441,14 +462,14 @@ Z.register('traps', E, [
   { id: 'trapsrollers', title: 'Валики дробят шарики', name: 'Валики-дробилки',
     desc: 'Три крестовины крутятся навстречу, как валики; шарик, зажатый между ними, делится надвое и уменьшается.',
     def: { ...BASE, n: 3, shape: 'cross', trapR: 140, pinch: 20, th: 12, spin: 3.2, cool: .35, shrink: .06, ballR: 13, grav: 400, kick: 700,
-      maxBalls: 200, finale: 'pop', collide: false, palette: 'sunset', labels: 'plus'} },
-  { id: 'trapsring', title: 'Влетел в ловушку? +1', name: 'Четыре ловушки по кругу',
+      maxBalls: 200, finale: 'pop', collide: false, palette: 'sunset'} },
+  { id: 'trapsring', title: 'Влетел в ловушку — размножился', name: 'Четыре ловушки по кругу',
     desc: 'Четыре полукольца по кругу качаются навстречу; каждый влёт внутрь ловушки даёт новый шарик цвета ловушки.',
     def: { ...BASE, n: 4, layout: 'ring', shape: 'half', trapR: 150, pinch: 30, th: 9, spinMode: 'swing', spin: 1.2, rule: 'enter', cool: .3,
-      labels: 'plus', colorMode: 'trap', ballR: 10, grav: 0, kick: 650, maxBalls: 300, finale: 'swirl', palette: 'rainbow' } },
-  { id: 'trapsbounce', title: 'Каждый отскок внутри — ×3', name: 'Отскок утраивает',
+      colorMode: 'trap', ballR: 10, grav: 0, kick: 650, maxBalls: 300, finale: 'swirl', palette: 'rainbow' } },
+  { id: 'trapsbounce', title: 'Каждый отскок внутри утраивает', name: 'Отскок утраивает',
     desc: 'Три двойные дуги на вертикальной оси; каждый отскок внутри ловушки делит шарик на три, и они мельчают.',
     def: { ...BASE, n: 3, layout: 'vaxis', shape: 'double', trapR: 150, pinch: -30, th: 8, gap: 80, spinMode: 'pulse', spin: 1.6, rule: 'bounce',
-      split: 3, cool: .7, labels: 'times', shrink: .1, ballR: 14, grav: 500, kick: 650, maxBalls: 300, finale: 'pop', palette: 'ice' } },
+      split: 3, cool: .7, shrink: .1, ballR: 14, grav: 500, kick: 650, maxBalls: 300, finale: 'pop', palette: 'ice' } },
 ]);
 })(globalThis.Z);

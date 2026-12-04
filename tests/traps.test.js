@@ -67,7 +67,7 @@ for (let i = 0; i < RSETS; i++) {
   stats.push(st);
 }
 const avg = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1);
-for (const s of stats.slice(0, cards.length)) console.log(`${s.id.padEnd(14)} first mul avg ${avg(s.first)}s max ${Math.max(...s.first).toFixed(1)}s | done avg ${avg(s.done)}s max ${Math.max(...s.done).toFixed(1)}s`);
+for (const s of stats.slice(0, cards.length)) if (s.first.length) console.log(`${s.id.padEnd(14)} first mul avg ${avg(s.first)}s max ${Math.max(...s.first).toFixed(1)}s | done avg ${avg(s.done)}s max ${Math.max(...s.done).toFixed(1)}s`);
 const rs = stats.slice(cards.length);
 if (rs.length) console.log(`randomize: first mul max ${Math.max(...rs.flatMap(s => s.first)).toFixed(1)}s | done avg ${avg(rs.flatMap(s => s.done))}s max ${Math.max(...rs.flatMap(s => s.done)).toFixed(1)}s`);
 console.log(`(${((Date.now() - t0) / 1000).toFixed(0)}s)`);
