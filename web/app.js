@@ -191,12 +191,18 @@ function stopRec() { clearInterval(recTimer); if (rec && rec.state !== 'inactive
 
 /* ===== Backend (optional) ===== */
 let API = false;
-fetch('api/health').then(r => r.ok && r.json()).then(j => { API = !!(j && j.ok); if (j && !j.ffmpeg) API = 'noff'; $('bShare').hidden = !API; }).catch(() => { $('bShare').hidden = true; });
+fetch('api/health').then(r => r.ok && r.headers.get('content-type')?.includes('json') && r.json()).then(j => { API = !!(j && j.ok); if (j && !j.ffmpeg) API = 'noff'; }).catch(() => {});
+const b64e = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
 async function share() {
   try {
-    const r = await fetch('api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: st.cur, params: params(st.cur), global: st.G, seed }) });
-    if (!r.ok) throw new Error(await r.text());
-    const { id } = await r.json(), url = `${location.origin}${location.pathname}?p=${id}#${st.cur}`;
+    const body = { scene: st.cur, params: params(st.cur), global: st.G, seed };
+    let url;
+    if (API) {
+      const r = await fetch('api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(await r.text());
+      const { id } = await r.json(); url = `${location.origin}${location.pathname}?p=${id}#${st.cur}`;
+    } else url = `${location.origin}${location.pathname}?s=${b64e(JSON.stringify(body))}#${st.cur}`;
     try { await navigator.clipboard.writeText(url); status(T('Ссылка скопирована: {url}', { url })); } catch (e) { status(T('Ссылка: {url}', { url })); }
   } catch (e) { status(T('Не удалось сохранить пресет: {msg}', { msg: e.message })); }
 }
@@ -212,10 +218,14 @@ async function toMp4() {
   $('bMp4').disabled = false;
 }
 async function loadPreset() {
-  const id = new URLSearchParams(location.search).get('p'); if (!id || !/^[a-z0-9]{6,16}$/.test(id)) return;
+  const q = new URLSearchParams(location.search), id = q.get('p'), inl = q.get('s');
+  if (!(inl && inl.length < 8000) && !(id && /^[a-z0-9]{6,16}$/.test(id))) return;
   try {
-    const r = await fetch('api/presets/' + id); if (!r.ok) throw new Error(r.status);
-    const j = await r.json(), card = cardById(j.scene), clean = {};
+    let j;
+    if (inl) j = JSON.parse(b64d(inl));
+    else { const r = await fetch('api/presets/' + id); if (!r.ok) throw new Error(r.status); j = await r.json(); }
+    const card = cardById(j.scene), clean = {};
+    if (!card) throw new Error('scene');
     for (const d of ENG[card.eng].params) if (j.params && d.k in j.params) {
       const v = j.params[d.k];
       if (d.t === 'r' && typeof v === 'number') clean[d.k] = clamp(v, d.min, d.max);

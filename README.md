@@ -46,6 +46,15 @@ docker compose up -d --build
 За nginx/Caddy проксируйте всё на `:8080`. Для конвертации поднимите лимит тела запроса
 (`client_max_body_size 300m;`).
 
+## Vercel (только статика)
+
+Всё считается в браузере, поэтому сайт можно раздать как статику: в `vercel.json` выходная папка `web`,
+сборки нет. Без Go-сервера ссылка на пресет кодирует параметры прямо в URL (`?s=…`), а кнопка
+«в MP4» скрыта. Chrome/Edge/Safari и так пишут MP4 напрямую, Firefox пишет WebM.
+
+На vercel.com/new: Import репозитория → Framework Preset «Other» → Deploy (настройки берутся из `vercel.json`).
+Или из консоли: `npx vercel --prod`.
+
 ## Лицензия / License
 
 [Apache License 2.0](LICENSE). Можно свободно использовать, изменять и распространять, в том числе
