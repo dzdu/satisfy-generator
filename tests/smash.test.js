@@ -1,21 +1,42 @@
 // Smash mode tests: the field always clears in reasonable time, wreckers stay in the arena, counter = remaining cells,
-// colour-race rule respected, no NaN, step() cost at the smallest cell size.
+// colour-race rule respected, no NaN, smooth motion (pure ballistic flight between contacts, one reflection per
+// sub-step, bounded speed change per bounce, no teleports), step() cost at the smallest cell size.
 // Run: node tests/smash.test.js [seeds=30]
 const Z = require('./harness');
-const SEEDS = +process.argv[2] || 30, LIMIT = 90;
+const SEEDS = +process.argv[2] || 30, LIMIT = 60;
 let fail = 0;
 const check = (ok, msg) => { if (!ok) { fail++; if (fail < 40) console.log('FAIL', msg); } };
 const cards = Z.CARDS.filter(c => c.eng === 'smash'), E = Z.ENG.smash;
 check(cards.length >= 4, 'expected >= 4 smash cards');
 const keys = E.params.map(q => q.k);
 
+const sm = { free: 0, contact: 0, jerk: 0, dsMax: 0 };
 function runOne(tag, p, seed) {
   let bad = null, tClear = null, maxBalls = 0;
   const S = Z.makeSim(cards[0].id, p, seed, true);
   const total = S.total;
   check(total > 50, `${tag}: field too small (${total})`);
+  const g = +p.grav || 0, prev = new Map();
   for (let f = 0; f < (LIMIT + 3) * 60; f++) {
+    const t0 = S.t;
+    for (const b of S.balls) prev.set(b, { x: b.x, y: b.y, vx: b.vx, vy: b.vy, r: b.r, refl: b.refl, on: b.on });
     Z.advance(S, 1 / 60);
+    const dt = S.t - t0, steps = Math.round(dt * 240);
+    for (const b of S.balls) {
+      const o = prev.get(b); if (!o || !o.on || !b.on) continue; // just released / just split
+      const s0 = Math.hypot(o.vx, o.vy), s1 = Math.hypot(b.vx, b.vy), mv = Math.hypot(b.x - o.x, b.y - o.y);
+      if (mv > Math.max(s0, s1) * dt + 12) bad = bad || `teleport ${mv.toFixed(1)}px`;
+      if (b.refl - o.refl > steps) bad = bad || 'more than one reflection per sub-step';
+      if (b.hitT < t0 - 1e-9 && b.r === o.r) { // free flight: velocity may change by gravity only
+        sm.free++;
+        const j = Math.hypot(b.vx - o.vx, b.vy - (o.vy + g * dt));
+        sm.jerk = Math.max(sm.jerk, j); if (j > 1e-6) bad = bad || `mid-air velocity jerk ${j.toFixed(3)}`;
+      } else if (b.wcT < t0 - 1e-9 && b.refl - o.refl <= 1) { // single bounce: speed changes only a little
+        sm.contact++;
+        const ds = Math.abs(s1 - s0) - g * dt; sm.dsMax = Math.max(sm.dsMax, ds / Math.max(s0, 1));
+        if (ds > .085 * s0 + 2) bad = bad || `speed jump at contact ${s0.toFixed(0)}->${s1.toFixed(0)}`;
+      }
+    }
     for (const b of S.balls) {
       if (!Number.isFinite(b.x + b.y + b.vx + b.vy + b.r)) bad = bad || 'NaN wrecker';
       const d = Math.hypot(b.x - Z.CX, b.y - Z.CY);
@@ -65,6 +86,8 @@ for (const card of cards) {
   check(seen.size >= SEEDS / 3, `${card.id} randomize: not varied (${seen.size})`);
   stats(card.id + ' randomize', rs);
 }
+console.log(`smoothness: ${sm.free} free-flight frames, max jerk ${sm.jerk.toExponential(1)}; ${sm.contact} single-bounce frames, max |ds|/s ${sm.dsMax.toFixed(3)}`);
+check(sm.free > 1000 && sm.contact > 1000, 'smoothness sample too small');
 // Performance: cell=7 (~3500 cells), measured step() cost.
 for (const extra of [{}, { mode: 'through', wreckers: 6, wR: 60 }, { race: true, wreckers: 6 }, { chain: .55, pattern: 'random', bands: 3 }, { evolve: 'split', popfx: 'pile' }]) {
   const p = { ...cards[0].def, cell: 7, ...extra };

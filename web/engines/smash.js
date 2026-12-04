@@ -2,11 +2,12 @@
    A hex-packed field of coloured cells inside the arena; heavy wrecker ball(s) bounce with gravity and destroy them.
    Variations: field shape, colour pattern, pop effect (sparks / fall / pile / vanish), wrecker grows or splits,
    colour race (each wrecker breaks only its own colour), chain reactions.
-   Endgame: a wrecker that has not broken anything for a while is gently pulled to the nearest target; if it still
-   cannot reach it, it zaps the nearest target cell. A hard safety finale guarantees the field is cleared. */
+   Motion: pure ballistic arcs; at most one reflection per sub-step along the averaged contact normal; speed is
+   regulated only at bounces. Endgame: a wrecker that has not broken anything for a while aims its next bounce at
+   the nearest remaining cell (and grows slowly if really stuck). A hard safety net guarantees a finish. */
 (function (Z) {
 'use strict';
-const { W, H, CX, CY, TAU, ARENA, rnd, rr, clamp, pal, palOpts, PAL, kick, wallIn, pointHit, collideAll,
+const { W, H, CX, CY, TAU, ARENA, rnd, rr, clamp, pal, palOpts, PAL,
   burst, drawParts, trail, drawBall, R_, S_, C_, TRAIL } = Z;
 
 const SHAPES = [['circle', 'Круг'], ['hex', 'Шестиугольник'], ['square', 'Квадрат'], ['heart', 'Сердце'], ['ring', 'Бублик (кольцо)']];
@@ -114,9 +115,9 @@ function splitAll(S) {
   for (const b of S.balls) {
     if (!b.on || S.balls.length + add.length >= MAXB) continue;
     b.r = Math.max(8, b.r * .8);
-    const s = Math.hypot(b.vx, b.vy) || 600, a = Math.atan2(b.vy, b.vx), nx = -Math.sin(a), ny = Math.cos(a);
-    const o = { ...b, tr: [], x: b.x + nx * b.r * .6, y: b.y + ny * b.r * .6, vx: Math.cos(a + .45) * s, vy: Math.sin(a + .45) * s, st: 0, tgt: null, tgtT: -9, zt: -9 };
-    b.x -= nx * b.r * .6; b.y -= ny * b.r * .6; b.vx = Math.cos(a - .45) * s; b.vy = Math.sin(a - .45) * s;
+    const s = Math.hypot(b.vx, b.vy) || 600, a = Math.atan2(b.vy, b.vx);
+    const o = { ...b, tr: [], vx: Math.cos(a + .22) * s, vy: Math.sin(a + .22) * s, st: 0, sib: b };
+    b.vx = Math.cos(a - .22) * s; b.vy = Math.sin(a - .22) * s; b.sib = o; b.hitT = o.hitT = S.t;
     add.push(o); burst(S, b.x, b.y, 14, b.tc, 500, 7, .7);
   }
   S.balls.push(...add); S.sfx(12, .25);
@@ -135,6 +136,59 @@ function nearest(S, b) {
   return best;
 }
 
+
+/* Speed regulation + endgame aim, applied only at the moment of a bounce (never mid-air).
+   Total mechanical energy is nudged (max ±8% speed per bounce) toward the target so the ball neither dies nor runs away.
+   When the wrecker has not broken anything for a while, the outgoing bounce direction is blended toward a ballistic
+   shot at the nearest remaining target cell. */
+function settle(S, b, p, g, nx, ny, live) {
+  // target speed at arena-centre height; always enough energy to reach well above the centre
+  let v0 = Math.max(clamp(+p.kick || 1300, 400, 2500), Math.sqrt(2 * g * 300 + 350 * 350));
+  const s = Math.hypot(b.vx, b.vy) || 1;
+  const few = live && (S.race ? S.tl[b.team] <= Math.max(6, S.tt[b.team] * .05) : S.left <= Math.max(12, S.total * .05));
+  const w = live ? Math.max(few ? .7 : 0, clamp((b.st - 1) / 2.5, 0, 1)) : 0;
+  const q = w > 0 ? nearest(S, b) : null;
+  if (q) v0 = Math.max(v0, Math.sqrt(2 * g * Math.max(0, CY - q.y + b.r) + 500 * 500)); // enough energy to reach the target
+  const need = clamp(Math.sqrt(Math.max(300 * 300, v0 * v0 + 2 * g * (b.y - CY))), 300, MAXV);
+  const s2 = s + clamp(need - s, -.08 * s, .08 * s);
+  let dx = b.vx / s, dy = b.vy / s;
+  if (w > 0) {
+    if (q) {
+      const a = aim(b.x, b.y, q.x, q.y, s2, g);
+      if (a[0] * nx + a[1] * ny > .12) { dx = dx * (1 - w) + a[0] * w; dy = dy * (1 - w) + a[1] * w; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; }
+    }
+  }
+  b.vx = dx * s2; b.vy = dy * s2;
+}
+// unit launch direction from (x,y) to hit (tx,ty) with speed s under gravity g (y down); low arc, else straight line
+function aim(x, y, tx, ty, s, g) {
+  const dx = tx - x, up = y - ty, ad = Math.abs(dx);
+  if (g > 1 && ad > 1) {
+    const s2 = s * s, disc = s2 * s2 - g * (g * ad * ad + 2 * up * s2);
+    if (disc >= 0) { const th = Math.atan((s2 - Math.sqrt(disc)) / (g * ad)); return [Math.sign(dx) * Math.cos(th), -Math.sin(th)]; }
+  }
+  const l = Math.hypot(dx, ty - y) || 1; return [dx / l, (ty - y) / l];
+}
+function clampIn(b) {
+  const dx = b.x - CX, dy = b.y - CY, d = Math.hypot(dx, dy) || 1e-6;
+  if (d + b.r > ARENA) { b.x = CX + dx / d * (ARENA - b.r); b.y = CY + dy / d * (ARENA - b.r); }
+}
+// elastic wrecker–wrecker collisions; freshly split siblings pass through each other until they separate
+function wreckerCollide(S) {
+  const B = S.balls;
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const a = B[i], o = B[j]; if (!a.on || !o.on) continue;
+    const dx = o.x - a.x, dy = o.y - a.y, d = Math.hypot(dx, dy), mm = a.r + o.r;
+    if (d >= mm) { if (a.sib === o) a.sib = null; if (o.sib === a) o.sib = null; continue; }
+    if (a.sib === o || o.sib === a || d < 1e-6) continue;
+    const nx = dx / d, ny = dy / d, ov = (mm - d) / 2;
+    a.x -= nx * ov; a.y -= ny * ov; o.x += nx * ov; o.y += ny * ov; clampIn(a); clampIn(o);
+    const vn = (o.vx - a.vx) * nx + (o.vy - a.vy) * ny;
+    if (vn < 0) { a.vx += vn * nx; a.vy += vn * ny; o.vx -= vn * nx; o.vy -= vn * ny; }
+    a.hitT = o.hitT = a.wcT = o.wcT = S.t;
+  }
+}
+
 /* ---------- engine ---------- */
 const E = {
   params: [
@@ -145,7 +199,7 @@ const E = {
     S_('evolve', 'С каждым ударом', [['none', 'Не меняется'], ['grow', 'Растёт'], ['split', 'Делится на части']]),
     C_('race', 'Цветная гонка: каждый бьёт только свой цвет'),
     R_('chain', 'Цепная реакция (соседи того же цвета)', 0, .6, .05), S_('popfx', 'Разбитые шарики', FX),
-    R_('grav', 'Гравитация', 0, 3000, 10), R_('kick', 'Минимальная скорость отскока', 0, 2500, 10),
+    R_('grav', 'Гравитация', 0, 3000, 10), R_('kick', 'Скорость разрушителя', 400, 2500, 10),
     R_('power', 'Пробивная сила (насколько глубоко врезается)', 0, 300, 10), TRAIL,
   ],
   init(S, p) {
@@ -193,7 +247,7 @@ const E = {
     S.hs = Math.max(16, c * 4); S.gw = Math.ceil(W / S.hs) + 1; S.gh = Math.ceil(H / S.hs) + 1; S.grid = new Array(S.gw * S.gh);
     for (const q of S.cells) { q.k = gkey(S, q.x, q.y); (S.grid[q.k] || (S.grid[q.k] = [])).push(q); }
     if (p.chain > 0) S.nb = S.cells.map(q => { const a = []; near(S, q.x, q.y, c * 2.3, o => { if (o !== q && o.ci === q.ci) a.push(o.i); }); return a; });
-    S.chq = []; S.er = []; S.deb = []; S.van = []; S.zaps = []; S.viol = 0; S.forced = 0; S.split = 0; S.fin = -1;
+    S.chq = []; S.er = []; S.deb = []; S.van = []; S.viol = 0; S.forced = 0; S.split = 0; S.fin = -1;
     S.pileH = new Float32Array(Math.ceil((PX1 - PX0) / (2 * c))); S.pile = []; S.pileNew = [];
     for (let i = 0; i < nw; i++) {
       const slot = spawns[i % spawns.length], team = race ? i : -1, col = race ? TEAM[i] : '#ffffff';
@@ -201,7 +255,7 @@ const E = {
       if (race || p.shape === 'ring') { const a = rnd() * TAU, s = 750; vx = Math.cos(a) * s; vy = Math.sin(a) * s; }
       else { vx = rr(-260, 260); vy = p.grav > 200 ? rr(0, 150) : rr(550, 800); }
       const rel = race ? .6 : .35 + Math.floor(i / spawns.length) * .45 + (i % spawns.length) * .12;
-      S.balls.push({ x: slot.x, y: slot.y, r, c: col, tc: col, vx, vy, tr: [], team, on: false, rel, slot: i % spawns.length, st: 0, tgt: null, tgtT: -9, zt: -9, win: 0, pow: +p.power || 0 });
+      S.balls.push({ x: slot.x, y: slot.y, r, c: col, tc: col, vx, vy, tr: [], team, on: false, rel, slot: i % spawns.length, st: 0, win: 0, pow: +p.power || 0, refl: 0, hitT: -1, wcT: -1, sib: null });
     }
   },
   step(S, p, h) {
@@ -214,40 +268,46 @@ const E = {
     for (const b of S.balls) {
       if (!b.on) { if (S.t >= b.rel) { b.on = true; S.sfx(4, .15); } else continue; }
       const live = S.left > 0 && (!S.race || S.tl[b.team] > 0);
-      // endgame: pull toward the nearest target when nothing has been broken for a while, then zap it
-      // last few cells: home in right away so the ending never drags
-      const few = live && (S.race ? S.tl[b.team] <= Math.max(6, S.tt[b.team] * .05) : S.left <= Math.max(12, S.total * .05));
-      if (few && b.st < 3.2) b.st = 3.2;
-      if (live && b.st > 1.2) {
-        if (!b.tgt || !b.tgt.alive || S.t - b.tgtT > .2) { b.tgt = nearest(S, b); b.tgtT = S.t; }
-        const q = b.tgt;
-        if (q) {
-          const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy) || 1, a = (g + 900) * Math.min(1, (b.st - 1.2) / 2);
-          b.vx += dx / d * a * h; b.vy += dy / d * a * h;
-          if (b.st > 5 && S.t - b.zt > .12) {
-            b.zt = S.t; S.zaps.push({ x1: b.x, y1: b.y, x2: q.x, y2: q.y, t: S.t, c: b.tc });
-            const st = b.st; pop(S, p, q, b); b.st = st; b.tgt = null;
-          }
-        }
-      }
-      b.vy += g * h; b.x += b.vx * h; b.y += b.vy * h; let hit = false, smashed = false, bq = null;
-      near(S, b.x, b.y, b.r + c, q => {
-        if (S.race && q.g !== b.team) { if (pointHit(b, q.x, q.y, c, 1)) { hit = true; b.pow = pw; } return; }
-        pop(S, p, q, b); hit = smashed = true; if (!bq) bq = q;
+      // pure ballistic flight between contacts
+      b.vy += g * h; b.x += b.vx * h; b.y += b.vy * h;
+      // contacts: own cells are smashed (the ball carves along its path), foreign race cells are solid
+      let on = 0, ox = 0, oy = 0, fn = 0, fx = 0, fy = 0;
+      // race endgame: a wrecker stuck behind other colours flies over them (never breaks them) to reach its own
+      const m = b.r + c, ghost = !!b.gh; let fo = 0;
+      near(S, b.x, b.y, m, q => {
+        if (S.race && q.g !== b.team) { fo++; if (!ghost) { fn++; fx += q.x; fy += q.y; } return; }
+        on++; ox += q.x; oy += q.y; pop(S, p, q, b);
       });
-      // heavy wrecker ploughs through `power` px of cells, then rebounds off the next one (through mode: never rebounds)
-      if (smashed && !through) {
+      let nx = 0, ny = 0, push = 0;
+      if (fn) {
+        const cx = fx / fn, cy = fy / fn, d = Math.hypot(b.x - cx, b.y - cy) || 1; nx += (b.x - cx) / d; ny += (b.y - cy) / d;
+        near(S, b.x, b.y, m, q => { if (q.g !== b.team && !ghost) push = Math.max(push, m - Math.hypot(q.x - b.x, q.y - b.y)); });
+        b.pow = pw;
+      } else if (on && !through) {
         b.pow -= Math.hypot(b.vx, b.vy) * h;
-        if (b.pow <= 0) { pointHit(b, bq.x, bq.y, c, 1); b.pow = pw; }
+        if (b.pow <= 0) { const cx = ox / on, cy = oy / on, d = Math.hypot(b.x - cx, b.y - cy) || 1; nx += (b.x - cx) / d; ny += (b.y - cy) / d; b.pow = pw; }
       }
-      if (wallIn(b, CX, CY, ARENA, 1)) { hit = true; b.pow = pw; S.sfx(0, .06); }
-      if (hit) kick(b, p.kick);
-      const s = Math.hypot(b.vx, b.vy); if (s > MAXV) { b.vx *= MAXV / s; b.vy *= MAXV / s; }
-      if (live) b.st += h;
+      // ghost stays on until the wrecker has fully left the other colours, so it never re-materialises inside them
+      if (S.race) b.gh = (live && b.st > 5) || (ghost && fo > 0);
+      const wd = Math.hypot(b.x - CX, b.y - CY) || 1e-6, wall = wd + b.r > ARENA;
+      if (wall) { nx -= (b.x - CX) / wd; ny -= (b.y - CY) / wd; b.pow = pw; S.sfx(0, .06); }
+      if (fn || on || wall) b.hitT = S.t;
+      // one clean reflection per sub-step along the averaged contact normal
+      const nl = Math.hypot(nx, ny);
+      if (nl > 1e-6) {
+        nx /= nl; ny /= nl;
+        const vn = b.vx * nx + b.vy * ny;
+        if (vn < 0) { b.vx -= 2 * vn * nx; b.vy -= 2 * vn * ny; b.refl++; settle(S, b, p, g, nx, ny, live); }
+        if (push > 0) { b.x += nx * push; b.y += ny * push; }
+      }
+      if (wall || push > 0) clampIn(b);
+      if (live) {
+        b.st += h;
+        // invisible fallback for a really stuck wrecker: grow slowly (smooth, a few px per second)
+        if (!S.race && b.st > 5 && b.r < S.maxR) b.r = Math.min(S.maxR, b.r + 6 * h);
+      }
     }
-    if (S.balls.length > 1) {
-      const A = S.balls.filter(b => b.on); if (A.length > 1) { collideAll(A, 1); for (const b of A) wallIn(b, CX, CY, ARENA, 1); }
-    }
+    if (S.balls.length > 1) wreckerCollide(S);
     // safety net (should never trigger): guarantees a finish
     if (S.t > 84 && S.left > 0) { S.forced++; let k = 6; for (const q of S.cells) if (q.alive) { pop(S, p, q, null); if (!--k) break; } }
     if (S.deb.length) {
@@ -271,7 +331,6 @@ const E = {
       D.length = w;
     }
     if (S.van.length) { for (const v of S.van) v.t += h; if (S.van[0].t > .3) S.van = S.van.filter(v => v.t <= .3); }
-    if (S.zaps.length && S.t - S.zaps[0].t > .25) S.zaps = S.zaps.filter(z => S.t - z.t <= .25);
     if (S.pileNew.length > 4000) S.pileNew.length = 0, S.L && (S.L.full = true);
   },
   done: S => S.left <= 0,
@@ -326,11 +385,6 @@ const E = {
       c.globalAlpha = 1;
     }
     drawParts(c, S);
-    if (S.zaps.length) {
-      c.lineCap = 'round';
-      for (const z of S.zaps) { c.globalAlpha = clamp(1 - (S.t - z.t) / .25, 0, 1); c.strokeStyle = z.c; c.lineWidth = 4; c.beginPath(); c.moveTo(z.x1, z.y1); c.lineTo(z.x2, z.y2); c.stroke(); }
-      c.globalAlpha = 1;
-    }
     if (fl > 0) { c.globalAlpha = fl; c.strokeStyle = '#fff'; c.lineWidth = 10 * fl; c.beginPath(); c.arc(CX, CY, ARENA * (1 - fl), 0, TAU); c.stroke(); c.globalAlpha = 1; }
     const shown = new Set();
     for (const b of S.balls) {
@@ -345,12 +399,12 @@ const E = {
     if (S.race) teamBar(c, S);
   },
   randomize(card, rng) {
-    // Build several candidates and keep one whose quick headless run lasts a watchable 12–45 s.
+    // Build several candidates and keep one whose quick headless run lasts a watchable 12–38 s.
     let best = null, bd = Infinity;
     for (let k = 0; k < 6; k++) {
       const p = candidate(card, rng), S = Z.makeSim(card.id, p, 1 + Math.floor(rng() * 1e6), true);
-      while (S.left > 0 && S.t < 50) Z.advance(S, 1 / 30);
-      const t = S.t, d = t < 12 ? 12 - t : t > 45 ? t - 45 : 0;
+      while (S.left > 0 && S.t < 45) Z.advance(S, 1 / 30);
+      const t = S.t, d = t < 12 ? 12 - t : t > 38 ? t - 38 : 0;
       if (d < bd) { bd = d; best = p; } if (!d) break;
     }
     return best;
@@ -402,7 +456,7 @@ Z.register('smash', E, [
     def: { cell: 10, shape: 'ring', pattern: 'spiral', bands: 8, palette: 'rainbow', wreckers: 1, wR: 30, mode: 'bounce', evolve: 'split', race: false, chain: 0, popfx: 'fall', grav: 900, kick: 1300, power: 40, trail: '10' } },
   { id: 'smashrace', title: 'Какой цвет победит?', name: 'Цветная гонка', desc: 'Каждый шар бьёт только свой цвет. Кто первым расчистит свою часть?',
     lock: { race: true },
-    def: { cell: 12, shape: 'circle', pattern: 'sectors', bands: 4, palette: 'rainbow', wreckers: 4, wR: 26, mode: 'bounce', evolve: 'none', race: true, chain: 0, popfx: 'shatter', grav: 700, kick: 1200, power: 60, trail: '10' } },
+    def: { cell: 12, shape: 'circle', pattern: 'sectors', bands: 4, palette: 'rainbow', wreckers: 4, wR: 30, mode: 'bounce', evolve: 'none', race: true, chain: 0, popfx: 'shatter', grav: 700, kick: 1350, power: 100, trail: '10' } },
   { id: 'smashheart', title: 'Разобьёт сердце?', name: 'Сердце', desc: 'Поле-сердце из колец: шар растёт с каждым ударом, осколки копятся внизу.',
     lock: { shape: 'heart', evolve: 'grow' },
     def: { cell: 10, shape: 'heart', pattern: 'rings', bands: 6, palette: 'candy', wreckers: 1, wR: 22, mode: 'bounce', evolve: 'grow', race: false, chain: 0, popfx: 'pile', grav: 1100, kick: 1300, power: 90, trail: '10' } },
