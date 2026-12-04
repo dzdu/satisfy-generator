@@ -1,4 +1,4 @@
-/* Mode: shaft with spikes (Шахта с шипами).
+/* Mode: shaft with spikes.
    A vertical shaft with spiked walls; shapes fall / float between the spikes. Every shape that leaves through
    an exit at the bottom spawns N new shapes at the top (N = exit multiplier) until the total cap is reached.
    Physics: rigid bodies (position, velocity, angle, angular velocity) with polygon-aware contacts:
@@ -172,19 +172,19 @@ const MULTC = { 1: '#ffd23f', 2: '#4dff7a', 3: '#3fd8ff', 4: '#ff5cf0', 5: '#ff8
 
 const E = {
   params: [
-    R_('teeth', 'Шипов на стене', 2, 14, 1), R_('depth', 'Глубина шипов', 20, 220, 2),
-    S_('spike', 'Форма шипов', [['tri', 'Треугольники'], ['round', 'Полукруглые'], ['teeth', 'Зубья'], ['saw', 'Пила']]),
-    C_('stagger', 'Шипы вразнобой (сдвиг справа)'),
-    S_('wallMove', 'Стены', [['static', 'Неподвижные'], ['breathe', 'Сжимаются'], ['sway', 'Качаются']]),
-    S_('obst', 'Внутри шахты', [['none', 'Пусто'], ['bars', 'Вертушки'], ['bumpers', 'Отбойники']]),
-    R_('width', 'Ширина шахты', 320, 900, 5), R_('len', 'Длина шахты', 500, 1150, 10),
-    R_('exits', 'Выходов', 1, 3, 1), S_('exitMode', 'Множители выходов', [['same', 'Одинаковые'], ['mixed', 'Разные (×1, ×2, ×3)']]),
-    R_('exitW', 'Ширина выхода', 40, 300, 2), R_('spawn', 'Новых фигур за выход', 1, 4, 1), R_('start', 'Фигур в начале', 1, 6, 1),
-    R_('maxObj', 'Всего фигур', 5, 400, 5), R_('ballR', 'Размер фигур', 8, 50, 1),
-    S_('shape', 'Фигуры', [['circle', 'Круги'], ['tri', 'Треугольники'], ['square', 'Квадраты'], ['star', 'Звёздочки'], ['mix', 'Вперемешку']]),
-    S_('medium', 'Среда', [['air', 'Воздух'], ['water', 'Вода (плавают)']]),
-    R_('grav', 'Гравитация', 200, 3500, 10), R_('bounce', 'Упругость', .2, 1.05, .01),
-    C_('collide', 'Фигуры сталкиваются'), TRAIL, S_('palette', 'Палитра', palOpts),
+    R_('teeth', 'Spikes per wall', 2, 14, 1), R_('depth', 'Spike depth', 20, 220, 2),
+    S_('spike', 'Spike shape', [['tri', 'Triangles'], ['round', 'Rounded'], ['teeth', 'Teeth'], ['saw', 'Saw']]),
+    C_('stagger', 'Staggered spikes (right offset)'),
+    S_('wallMove', 'Walls', [['static', 'Static|2'], ['breathe', 'Closing in'], ['sway', 'Sway']]),
+    S_('obst', 'Inside the shaft', [['none', 'Empty'], ['bars', 'Spinners'], ['bumpers', 'Bumpers']]),
+    R_('width', 'Shaft width', 320, 900, 5), R_('len', 'Shaft length', 500, 1150, 10),
+    R_('exits', 'Exits', 1, 3, 1), S_('exitMode', 'Exit multipliers', [['same', 'Equal'], ['mixed', 'Mixed (×1, ×2, ×3)']]),
+    R_('exitW', 'Exit width', 40, 300, 2), R_('spawn', 'New shapes per exit', 1, 4, 1), R_('start', 'Starting shapes', 1, 6, 1),
+    R_('maxObj', 'Max shapes', 5, 400, 5), R_('ballR', 'Shape size', 8, 50, 1),
+    S_('shape', 'Shapes', [['circle', 'Circles'], ['tri', 'Triangles'], ['square', 'Squares'], ['star', 'Stars'], ['mix', 'Mixed|2']]),
+    S_('medium', 'Medium', [['air', 'Air'], ['water', 'Water (floating)']]),
+    R_('grav', 'Gravity', 200, 3500, 10), R_('bounce', 'Bounciness', .2, 1.05, .01),
+    C_('collide', 'Shape collisions'), TRAIL, S_('palette', 'Palette', palOpts),
   ],
   init(S, p) {
     const r = p.ballR, roM = r * (p.shape === 'mix' ? 1.4 : (SHP[p.shape] || SHP.circle).ro);
@@ -447,7 +447,7 @@ const E = {
     }
   },
   done: S => !S.balls.length && !S.pend,
-  count: (S, p) => `Вылетело: ${S.out} из ${p.maxObj}`,
+  count: (S, p) => Z.t('Out: {n} of {m}', { n: S.out, m: p.maxObj }),
   draw(c, S, p) {
     const g = S.g, fin = S.fin ? clamp(1 - (S.t - S.fin) / 2, 0, 1) : 0;
     c.lineJoin = 'round'; c.lineCap = 'round';
@@ -544,12 +544,12 @@ const E = {
 const BASE = { teeth: 6, depth: 110, spike: 'tri', stagger: false, wallMove: 'static', obst: 'none', width: 560, len: 1000, exits: 1, exitMode: 'same',
   exitW: 120, spawn: 2, start: 1, maxObj: 100, ballR: 22, shape: 'mix', medium: 'air', grav: 1300, bounce: .8, collide: true, trail: '0', palette: 'rainbow' };
 Z.register('shaft', E, [
-  { id: 'shaft', title: 'Дойдут ли все до выхода?', name: 'Шахта с шипами', desc: 'Фигуры летят между шипами, вылет через выход — две новые сверху.', def: { ...BASE } },
-  { id: 'shaftwater', title: 'Сколько их выплывет?', name: 'Подводная шахта', desc: 'Фигуры медленно плавают между круглыми шипами, течение качает их из стороны в сторону.',
+  { id: 'shaft', title: 'Will they all reach the exit?', name: 'Spike Shaft', desc: 'Shapes fall between spikes; each exit spawns two new ones at the top.', def: { ...BASE } },
+  { id: 'shaftwater', title: 'How many will swim out?', name: 'Underwater Shaft', desc: 'Shapes drift slowly between round spikes as the current sways them side to side.',
     def: { ...BASE, medium: 'water', spike: 'round', stagger: true, teeth: 5, depth: 120, width: 600, ballR: 20, bounce: .7, grav: 1400, maxObj: 60, start: 3, palette: 'ice' } },
-  { id: 'shaftspin', title: 'Проскочат ли через вертушки?', name: 'Шахта с вертушками', desc: 'Внутри крутятся планки и отбивают фигуры, стены с зубьями медленно сжимаются.',
+  { id: 'shaftspin', title: 'Can they slip past the spinners?', name: 'Spinner Shaft', desc: 'Spinning bars knock shapes around while toothed walls slowly close in.',
     def: { ...BASE, obst: 'bars', spike: 'teeth', wallMove: 'breathe', width: 780, depth: 70, teeth: 7, ballR: 15, shape: 'square', maxObj: 120, exitW: 110, palette: 'sunset', grav: 1500 } },
-  { id: 'shaftmulti', title: 'Какой выход умножит больше?', name: 'Шахта с тремя выходами', desc: 'Три выхода с разными множителями ×1, ×2, ×3, отбойники внутри и пила по стенам.',
+  { id: 'shaftmulti', title: 'Which exit multiplies more?', name: 'Three-Exit Shaft', desc: 'Three exits with ×1, ×2 and ×3 multipliers, bumpers inside and saw-tooth walls.',
     def: { ...BASE, exits: 3, exitMode: 'mixed', obst: 'bumpers', spike: 'saw', stagger: true, width: 860, depth: 90, teeth: 6, ballR: 18, start: 3, shape: 'star', maxObj: 200, exitW: 100, palette: 'candy', bounce: .75 } },
 ]);
 })(globalThis.Z);

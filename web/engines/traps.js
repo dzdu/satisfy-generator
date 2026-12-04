@@ -1,4 +1,4 @@
-/* Mode: multiplying traps (Ловушки-размножители).
+/* Mode: multiplying traps.
    2–4 traps (C-arcs, half-rings, double arcs, rotating bars/crosses) on a common axis or around a circle.
    A ball multiplies when squeezed between two traps (touches walls of two different traps almost at once),
    or — optionally — when it flies inside a trap, or on each bounce inside a trap.
@@ -217,21 +217,21 @@ function pinchPoints(S) {
 
 const E = {
   params: [
-    R_('n', 'Число ловушек', 2, 4, 1),
-    S_('layout', 'Расположение', [['axis', 'Общая ось (гориз.)'], ['vaxis', 'Общая ось (вертик.)'], ['ring', 'По кругу']]),
-    S_('shape', 'Форма ловушки', [['c', 'C-дуга'], ['half', 'Полукольцо'], ['double', 'Двойная дуга'], ['bars', 'Вращающаяся планка'], ['cross', 'Крест из планок']]),
-    R_('trapR', 'Радиус ловушки', 60, 220, 2), R_('pinch', 'Зазор между ловушками (минус — перекрытие)', -140, 80, 2), R_('th', 'Толщина', 4, 30, 1),
-    R_('gap', 'Вход в ловушку, °', 30, 200, 1),
-    S_('spinMode', 'Вращение', [['counter', 'Навстречу'], ['same', 'В одну сторону'], ['pulse', 'Навстречу с разворотами'], ['swing', 'Качание']]),
-    R_('spin', 'Скорость вращения', 0, 5, .05),
-    S_('rule', 'Когда размножается', [['squeeze', 'Зажат между ловушками'], ['enter', 'Влетел внутрь ловушки'], ['bounce', 'Каждый отскок внутри']]),
-    R_('split', 'Делится на', 2, 4, 1), R_('cool', 'Пауза между делениями, с', .05, 2, .05),
-    S_('colorMode', 'Цвет клонов', [['gen', 'По поколениям'], ['rand', 'Случайный'], ['trap', 'Цвет ловушки'], ['same', 'Один цвет']]),
-    R_('shrink', 'Уменьшение с поколением', 0, .3, .01),
-    R_('ballR', 'Размер шарика', 5, 40, 1), R_('start', 'Шариков в начале', 1, 3, 1),
-    R_('grav', 'Гравитация', 0, 3000, 10), R_('kick', 'Минимальная скорость отскока', 0, 2000, 10), R_('maxBalls', 'Максимум шариков', 10, 800, 10),
-    S_('finale', 'Финал', [['open', 'Ловушки исчезают'], ['pop', 'Шарики лопаются'], ['swirl', 'Воронка']]),
-    C_('collide', 'Шарики сталкиваются'), S_('palette', 'Палитра', palOpts), C_('glow', 'Неоновое свечение'), TRAIL,
+    R_('n', 'Trap count', 2, 4, 1),
+    S_('layout', 'Layout', [['axis', 'Shared axis (horiz.)'], ['vaxis', 'Shared axis (vert.)'], ['ring', 'Circle|2']]),
+    S_('shape', 'Trap shape', [['c', 'C-arc'], ['half', 'Half-ring'], ['double', 'Double arc'], ['bars', 'Spinning bar'], ['cross', 'Bar cross']]),
+    R_('trapR', 'Trap radius', 60, 220, 2), R_('pinch', 'Trap spacing (negative = overlap)', -140, 80, 2), R_('th', 'Thickness', 4, 30, 1),
+    R_('gap', 'Trap opening, °', 30, 200, 1),
+    S_('spinMode', 'Rotation', [['counter', 'Counter-rotate|2'], ['same', 'One way'], ['pulse', 'Counter-rotate with reversals'], ['swing', 'Sway|2']]),
+    R_('spin', 'Rotation speed', 0, 5, .05),
+    S_('rule', 'Multiply when', [['squeeze', 'Caught between traps'], ['enter', 'Enters a trap'], ['bounce', 'Each bounce inside']]),
+    R_('split', 'Splits into', 2, 4, 1), R_('cool', 'Split cooldown, s', .05, 2, .05),
+    S_('colorMode', 'Clone color', [['gen', 'By generation'], ['rand', 'Random|3'], ['trap', 'Trap color'], ['same', 'Single color']]),
+    R_('shrink', 'Shrink per generation', 0, .3, .01),
+    R_('ballR', 'Ball size', 5, 40, 1), R_('start', 'Starting balls', 1, 3, 1),
+    R_('grav', 'Gravity', 0, 3000, 10), R_('kick', 'Min bounce speed', 0, 2000, 10), R_('maxBalls', 'Max balls', 10, 800, 10),
+    S_('finale', 'Finale', [['open', 'Traps disappear'], ['pop', 'Balls pop'], ['swirl', 'Funnel']]),
+    C_('collide', 'Ball collisions'), S_('palette', 'Palette', palOpts), C_('glow', 'Neon glow'), TRAIL,
   ],
   init(S, p) {
     const n = clamp(Math.round(p.n) || 2, 2, 4), ht = p.th / 2, bar = p.shape === 'bars' || p.shape === 'cross';
@@ -379,7 +379,7 @@ const E = {
     return p.finale === 'open' ? ft > 2.2 : (S.balls.length === 0 && ft > .8) || ft > 6;
   },
   count(S) {
-    return S.fin != null ? `Шариков: ${S.peak} — максимум!` : `Шариков: ${S.balls.length}`;
+    return S.fin != null ? Z.t('Balls: {n} (peak!)', { n: S.peak }) : Z.t('Balls: {n}', { n: S.balls.length });
   },
   // max penetration of a ball into any wall (used by tests)
   pen: (S, b) => penAll(S, b.x, b.y, b.r),
@@ -457,18 +457,18 @@ const BASE = { n: 2, layout: 'axis', shape: 'c', trapR: 160, pinch: -36, th: 10,
   finale: 'open', collide: false, palette: 'candy', glow: true, trail: '0' };
 
 Z.register('traps', E, [
-  { id: 'traps', title: 'Ловушки размножают шарики', name: 'Ловушки-размножители',
-    desc: 'Две ловушки на общей оси крутятся навстречу; шарик, зажатый между ними, размножается.', def: { ...BASE } },
-  { id: 'trapsrollers', title: 'Валики дробят шарики', name: 'Валики-дробилки',
-    desc: 'Три крестовины крутятся навстречу, как валики; шарик, зажатый между ними, делится надвое и уменьшается.',
+  { id: 'traps', title: 'Traps multiply the balls', name: 'Cloning Traps',
+    desc: 'Two traps on a shared axis counter-rotate; a ball caught between them multiplies.', def: { ...BASE } },
+  { id: 'trapsrollers', title: 'Rollers crush the balls', name: 'Crusher Rollers',
+    desc: 'Three crosses counter-rotate like rollers; a ball caught between them splits in two and shrinks.',
     def: { ...BASE, n: 3, shape: 'cross', trapR: 140, pinch: 20, th: 12, spin: 3.2, cool: .35, shrink: .06, ballR: 13, grav: 400, kick: 700,
       maxBalls: 200, finale: 'pop', collide: false, palette: 'sunset'} },
-  { id: 'trapsring', title: 'Влетел в ловушку — размножился', name: 'Четыре ловушки по кругу',
-    desc: 'Четыре полукольца по кругу качаются навстречу; каждый влёт внутрь ловушки даёт новый шарик цвета ловушки.',
+  { id: 'trapsring', title: 'Fly in, multiply', name: 'Four-Trap Circle',
+    desc: 'Four half-rings in a circle sway toward each other; every entry spawns a ball in the trap\'s color.',
     def: { ...BASE, n: 4, layout: 'ring', shape: 'half', trapR: 150, pinch: 30, th: 9, spinMode: 'swing', spin: 1.2, rule: 'enter', cool: .3,
       colorMode: 'trap', ballR: 10, grav: 0, kick: 650, maxBalls: 300, finale: 'swirl', palette: 'rainbow' } },
-  { id: 'trapsbounce', title: 'Каждый отскок внутри утраивает', name: 'Отскок утраивает',
-    desc: 'Три двойные дуги на вертикальной оси; каждый отскок внутри ловушки делит шарик на три, и они мельчают.',
+  { id: 'trapsbounce', title: 'Every bounce inside triples', name: 'Triple Bounce',
+    desc: 'Three double arcs on a vertical axis; every bounce inside splits the ball into three smaller ones.',
     def: { ...BASE, n: 3, layout: 'vaxis', shape: 'double', trapR: 150, pinch: -30, th: 8, gap: 80, spinMode: 'pulse', spin: 1.6, rule: 'bounce',
       split: 3, cool: .7, shrink: .1, ballR: 14, grav: 500, kick: 650, maxBalls: 300, finale: 'pop', palette: 'ice' } },
 ]);

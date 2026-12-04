@@ -1,23 +1,32 @@
 # Satisfying Animation Generator
 
+[![Satisfying Animation Generator](web/og.png)](https://www.satisfy-gen.online)
+
 [Try it out](https://www.satisfy-gen.online)
 
 Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose a scene, tweak the parameters (or hit **Random**), and record a vertical 1080×1920 video with sound.
 
-**Scenes:** Escape the Rings · Neon Rings · Multiplier Cascade · Multiplying Traps · Spike Pit · Smash Breaker · Laser Battle.
+**Modes (42 scenes):** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow. The UI is in English, with a Russian switch (EN / RU).
 
 - **Deterministic physics:** fixed 1/240 s timestep and seed. The same seed produces the same trajectory (**Replay**).
 - **Real-time audio generation:** sound is generated on the fly using WebAudio and included in the recording.
 - **Browser-based recording:** recorded directly in the browser using MediaRecorder (1080×1920 canvas, 60 fps).
-- **Shareable presets:** save presets and share them via a link in the format `/?p=<id>#<scene>`.
+- **Shareable presets:** share a preset as a link: `/?s=<encoded preset>#<scene>` on static hosting, or `/?p=<id>#<scene>` when the Go server is running.
 
 ## Architecture
 
-    main.go        Go server (stdlib only): static files + API
-    web/           Frontend, embedded into the binary via go:embed
+    main.go             Go server (stdlib only): static files + API
+    web/                Frontend, embedded into the binary via go:embed
       index.html
       style.css
-      app.js       Physics engine, scenes, UI, recording
+      core.js           shared physics, collisions, rendering, simulation loop
+      engines/*.js      one file per mode
+      i18n.js           translation helper (English is the source language)
+      i18n-ru.js        Russian translations
+      app.js            UI, recording, presets
+    tests/              headless tests (Node) + browser screenshots (Playwright)
+
+Tests: `node tests/smoke.test.js`, `node tests/i18n.test.js`, `node tests/<mode>.test.js`.
 
 ## API
 

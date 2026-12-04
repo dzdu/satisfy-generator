@@ -1,4 +1,4 @@
-/* Mode: laser battle (Лазерная битва).
+/* Mode: laser battle.
    Fighters bounce in the arena, each firing a fan of rotating lasers. Lasers STACK:
    (a) a fighter gains beams over the fight (wall hits / hits dealt / kills / time / pickups);
    (b) damage from every beam that touches a target adds up (optionally beams pierce through).
@@ -14,13 +14,13 @@ function hslRgb(s) {
   const f = n => L - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
   return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
 }
-// hue upper bound, masculine singular, plural nominative
-const NAMES = [[15, 'красный', 'красные'], [40, 'оранжевый', 'оранжевые'], [66, 'жёлтый', 'жёлтые'], [92, 'салатовый', 'салатовые'],
-  [152, 'зелёный', 'зелёные'], [186, 'бирюзовый', 'бирюзовые'], [206, 'голубой', 'голубые'], [252, 'синий', 'синие'],
-  [285, 'фиолетовый', 'фиолетовые'], [338, 'розовый', 'розовые'], [361, 'красный', 'красные']];
+// hue upper bound and colour word; name = [singular key, plural key] — the |m / |pl context picks the Russian form
+const NAMES = [[15, 'red'], [40, 'orange'], [66, 'yellow'], [92, 'lime'], [152, 'green'], [186, 'teal'], [206, 'sky blue'],
+  [252, 'blue'], [285, 'purple'], [338, 'pink'], [361, 'red']];
 function colName(s) {
-  const [h, sa] = hslParse(s); if (sa < 40) return ['белый', 'белые'];
-  for (const n of NAMES) if (h < n[0]) return [n[1], n[2]]; return ['красный', 'красные'];
+  const [h, sa] = hslParse(s); let w = 'red';
+  if (sa < 40) w = 'white'; else for (const n of NAMES) if (h < n[0]) { w = n[1]; break; }
+  return [w + '|m', w + '|pl'];
 }
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -51,17 +51,17 @@ function sides(S) { const s = new Set(); for (const f of S.f) if (f.alive) s.add
 
 const E = {
   params: [
-    S_('mode', 'Режим', [['ffa', 'Каждый сам за себя'], ['teams', 'Две команды'], ['paint', 'Захват территории']]),
-    R_('n', 'Бойцов', 2, 6, 1), R_('fR', 'Размер бойца', 16, 56, 1), R_('speed', 'Скорость', 150, 1100, 10),
-    R_('beamSpin', 'Вращение лазеров', 0, 4, .05), R_('dps', 'Урон одного луча в секунду', 2, 80, 1),
-    R_('beams0', 'Лучей на старте', 1, 8, 1),
-    S_('stack', 'Новый луч за…', [['wall', 'Удар о стену'], ['hit', 'Попадание по врагу'], ['kill', 'Убийство (забирает лучи)'],
-      ['time', 'Время'], ['pickup', 'Бонусы на арене'], ['none', 'Не добавлять']]),
-    R_('every', 'Каждые N (ударов / попаданий / секунд)', 1, 8, 1), R_('cap', 'Максимум лучей', 1, 24, 1),
-    S_('layout', 'Расположение лучей', [['fan', 'Веер'], ['even', 'Равномерно по кругу'], ['random', 'Случайно']]),
-    R_('fan', 'Шаг веера, °', 1, 20, .5), C_('pierce', 'Лучи пробивают насквозь'),
-    R_('esc', 'Нарастание урона', 0, 3, .1), R_('paintT', 'Длительность захвата, с', 10, 60, 1),
-    C_('sweep', 'Шлейф луча'), S_('palette', 'Палитра', palOpts), TRAIL,
+    S_('mode', 'Mode', [['ffa', 'Free-for-all'], ['teams', 'Two teams'], ['paint', 'Territory capture']]),
+    R_('n', 'Fighters', 2, 6, 1), R_('fR', 'Fighter size', 16, 56, 1), R_('speed', 'Speed', 150, 1100, 10),
+    R_('beamSpin', 'Laser rotation', 0, 4, .05), R_('dps', 'Beam damage per second', 2, 80, 1),
+    R_('beams0', 'Starting beams', 1, 8, 1),
+    S_('stack', 'New beam per…', [['wall', 'Wall hit'], ['hit', 'Enemy hit'], ['kill', 'Kill (takes beams)'],
+      ['time', 'Time'], ['pickup', 'Arena power-ups'], ['none', 'Never']]),
+    R_('every', 'Every N (hits / strikes / seconds)', 1, 8, 1), R_('cap', 'Max beams', 1, 24, 1),
+    S_('layout', 'Beam layout', [['fan', 'Fan'], ['even', 'Evenly around'], ['random', 'Random|2']]),
+    R_('fan', 'Fan step, °', 1, 20, .5), C_('pierce', 'Beams pierce through'),
+    R_('esc', 'Damage ramp-up', 0, 3, .1), R_('paintT', 'Capture duration, s', 10, 60, 1),
+    C_('sweep', 'Beam trail'), S_('palette', 'Palette', palOpts), TRAIL,
   ],
   init(S, p) {
     S.f = []; S.pops = []; S.rings = []; S.pk = []; S.pkT = 1; S.win = null; S.endT = -1; S.confT = 0;
@@ -174,20 +174,21 @@ const E = {
   done: S => S.endT >= 0 && S.t - S.endT > 1.2,
   count(S, p) {
     if (S.win) {
-      if (S.paint) return `${cap1(S.win.name[0])}: ${Math.round(S.score[S.win.id] / S.inCells * 100)}% арены`;
+      if (S.paint) return Z.t('{C}: {p}% of the arena', { C: cap1(Z.t(S.win.name[0])), p: Math.round(S.score[S.win.id] / S.inCells * 100) });
       return E.winText(S);
     }
-    if (S.paint) return `Осталось ${Math.max(0, Math.ceil(p.paintT - S.t))} с`;
+    if (S.paint) return Z.t('{s} s left', { s: Math.max(0, Math.ceil(p.paintT - S.t)) });
     if (S.teams) {
       const a = S.f.filter(f => f.alive && f.team === 0).length, b = S.f.filter(f => f.alive && f.team === 1).length;
-      return `${cap1(S.f[0].name[1])} ${a} : ${b} ${cap1(S.f[1].name[1])}`;
+      return `${cap1(Z.t(S.f[0].name[1]))} ${a} : ${b} ${cap1(Z.t(S.f[1].name[1]))}`;
     }
-    const al = alive(S); return `В строю: ${al.length} · лучей: ${al.reduce((s, f) => s + f.nb, 0)}`;
+    const al = alive(S); return Z.t('Alive: {a} · beams: {b}', { a: al.length, b: al.reduce((s, f) => s + f.nb, 0) });
   },
   winText(S) {
     const w = S.win; if (!w) return '';
-    if (S.teams) return S.f[0].name[1] === S.f[1].name[1] ? `Победила команда ${w.team + 1}!` : `Победили ${w.name[1]}!`;
-    return S.f.filter(f => f.name[0] === w.name[0]).length > 1 ? 'Есть победитель!' : `Победил ${w.name[0]}!`;
+    if (S.teams) { if (S.f[0].name[1] === S.f[1].name[1]) return Z.t('Team {n} wins!', { n: w.team + 1 }); const c = Z.t(w.name[1]); return Z.t('{C} win!', { c, C: cap1(c) }); }
+    if (S.f.filter(f => f.name[0] === w.name[0]).length > 1) return Z.t('We have a winner!');
+    const c = Z.t(w.name[0]); return Z.t('{C} wins!', { c, C: cap1(c) });
   },
   draw(c, S, p) {
     const L = ARENA * 2.2;
@@ -318,15 +319,15 @@ E.randomize = (card, rng) => {
 const base = { mode: 'ffa', n: 3, fR: 30, speed: 450, beamSpin: 1.2, dps: 7, beams0: 1, stack: 'wall', every: 1, cap: 24, layout: 'fan', fan: 4,
   pierce: false, esc: 1, paintT: 30, sweep: true, palette: 'rainbow', trail: '0' };
 Z.register('lasers', E, [
-  { id: 'lasers', title: 'Каждый удар о стену — новый лазер', name: 'Лазерная битва', desc: 'Шарики с вращающимися лазерами: за каждый удар о стену лучей становится больше — веер растёт. Остаётся только один.',
+  { id: 'lasers', title: 'Every wall hit adds a laser', name: 'Laser Battle', desc: 'Balls with spinning lasers gain a beam with every wall hit. Only one survives.',
     def: { ...base } },
-  { id: 'lasersabsorb', title: 'Победитель забирает все лучи', name: 'Лазеры: поглощение', desc: 'Шесть бойцов. Кто убил — забирает все лучи жертвы. К финалу у лидера целая звезда лазеров.',
+  { id: 'lasersabsorb', title: 'The winner takes all the beams', name: 'Lasers: Absorb', desc: 'Six fighters. Kill someone and take all their beams. By the end the leader is a star of lasers.',
     def: { ...base, n: 6, fR: 28, speed: 420, beams0: 2, stack: 'kill', layout: 'even', dps: 12, beamSpin: 1, esc: 1.2 } },
-  { id: 'lasersteams', title: 'Красные против синих', name: 'Лазеры: команды', desc: 'Две команды по три шарика, лучи проходят сквозь своих и пробивают врагов. Бонусы на арене добавляют лучи.',
+  { id: 'lasersteams', title: 'Red vs. blue', name: 'Lasers: Teams', desc: 'Two teams of three; beams pass through allies and pierce enemies. Arena power-ups add beams.',
     def: { ...base, mode: 'teams', n: 6, fR: 28, speed: 420, beams0: 1, stack: 'pickup', every: 2, layout: 'fan', fan: 6, pierce: true, dps: 6, esc: 1 } },
-  { id: 'laserspaint', title: 'Чей цвет захватит арену?', name: 'Лазеры: захват', desc: 'Лучи закрашивают пол арены цветом бойца. Через 30 секунд побеждает тот, у кого больше площади.',
+  { id: 'laserspaint', title: 'Whose color takes the arena?', name: 'Lasers: Territory', desc: 'Beams paint the arena floor in each fighter\'s color. After 30 seconds, the biggest area wins.',
     def: { ...base, mode: 'paint', n: 4, fR: 26, speed: 380, beams0: 2, stack: 'time', every: 3, cap: 16, layout: 'fan', fan: 5, beamSpin: 1.4, paintT: 30, sweep: false } },
-  { id: 'lasersloot', title: 'Собирай лучи — стреляй больше', name: 'Лазеры: бонусы', desc: 'На арене появляются бонусы: каждый даёт бойцу ещё один луч в случайную сторону.',
+  { id: 'lasersloot', title: 'Collect beams, shoot more', name: 'Lasers: Power-ups', desc: 'Power-ups spawn on the arena, each giving a fighter one more beam in a random direction.',
     def: { ...base, n: 4, fR: 30, speed: 520, stack: 'pickup', every: 1, layout: 'random', dps: 8, beamSpin: .9 } },
 ]);
 })(globalThis.Z);

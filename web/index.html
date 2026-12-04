@@ -3,9 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Генератор залипалок</title>
-<meta name="description" data-i18n-content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16." content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141118'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23ff5a36' stroke-width='5' stroke-dasharray='110 30'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23ffc23a' stroke-width='4' stroke-dasharray='50 20'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<title>Satisfying Animation Generator</title>
+<meta name="description" data-i18n-content="Satisfying physics animations for Shorts, Reels and TikTok: pick a scene, tweak the parameters, record a vertical 9:16 video." content="Satisfying physics animations for Shorts, Reels and TikTok: pick a scene, tweak the parameters, record a vertical 9:16 video.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="keywords" content="satisfying video generator, satisfying animation, physics animation, oddly satisfying, bouncing ball rings, shorts generator, tiktok video maker, reels, 9:16 video, escape the rings">
+<meta name="author" content="dzdu">
+<meta name="theme-color" content="#121015">
+<link rel="canonical" href="https://www.satisfy-gen.online/">
+<meta property="og:site_name" content="satisfy-gen">
+<meta property="og:title" content="Satisfying Animation Generator: physics videos for Shorts, Reels &amp; TikTok">
+<meta property="og:description" content="42 satisfying physics scenes: escape rings, multipliers, glass, lasers, smash. Tweak, hit Random and record a vertical 9:16 video with sound, right in your browser. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.satisfy-gen.online/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:image" content="https://www.satisfy-gen.online/og.png">
+<meta property="og:image:secure_url" content="https://www.satisfy-gen.online/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Satisfying Animation Generator: three phone screens with neon rings, glass multipliers and a smash scene">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Satisfying Animation Generator: physics videos for Shorts, Reels &amp; TikTok">
+<meta name="twitter:description" content="42 satisfying physics scenes. Tweak, hit Random, record 9:16 with sound in your browser. Free and open source.">
+<meta name="twitter:image" content="https://www.satisfy-gen.online/og.png">
+<meta name="twitter:image:alt" content="Satisfying Animation Generator: neon rings, glass multipliers and a smash scene">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Satisfying Animation Generator",
+  "alternateName": "satisfy-gen",
+  "url": "https://www.satisfy-gen.online/",
+  "description": "Satisfying physics animations for Shorts, Reels and TikTok: 42 scenes (escape rings, multipliers, glass, lasers, smash, grow). Tweak parameters, randomize and record a vertical 9:16 video with sound in the browser.",
+  "image": "https://www.satisfy-gen.online/og.png",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (modern web browser)",
+  "browserRequirements": "Requires JavaScript and Canvas; video recording needs MediaRecorder",
+  "inLanguage": ["en", "ru"],
+  "isAccessibleForFree": true,
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "dzdu", "url": "https://github.com/dzdu" },
+  "codeRepository": "https://github.com/dzdu/satisfy-generator"
+}
+</script>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
@@ -13,15 +57,15 @@
 </head>
 <body>
 <header class="band top">
-  <div class="lang" role="group" data-i18n-aria="Язык" aria-label="Язык"><button class="mode" data-lang="en">EN</button><button class="mode" data-lang="ru">RU</button></div>
+  <div class="lang" role="group" data-i18n-aria="Language" aria-label="Language"><button class="mode" data-lang="en">EN</button><button class="mode" data-lang="ru">RU</button></div>
   <div>
-    <h1 data-i18n>Генератор залипалок</h1>
-    <p class="lead" data-i18n>Физические анимации для шортсов. Выбери сцену, покрути ползунки или нажми «Рандом» и запиши вертикальный ролик 9:16 со звуком.</p>
+    <h1 data-i18n>Satisfying Animation Generator</h1>
+    <p class="lead" data-i18n>Physics animations for shorts. Pick a scene, tweak the sliders or hit “Random”, and record a vertical 9:16 clip with sound.</p>
   </div>
 </header>
 
-<div class="modes" id="modes" role="tablist" data-i18n-aria="Режимы" aria-label="Режимы"></div>
-<nav class="cards" id="cards" data-i18n-aria="Сцены" aria-label="Сцены"></nav>
+<div class="modes" id="modes" role="tablist" data-i18n-aria="Modes" aria-label="Modes"></div>
+<nav class="cards" id="cards" data-i18n-aria="Scenes" aria-label="Scenes"></nav>
 
 <main class="work">
   <section class="panel" aria-labelledby="ptitle">
@@ -31,49 +75,49 @@
         <p class="pdesc" id="pdesc"></p>
       </div>
       <div class="pbtns">
-        <button class="btn" id="bRand" data-i18n data-i18n-title="Случайные параметры и траектория" title="Случайные параметры и траектория">Рандом</button>
-        <button class="btn ghost" id="bDef" data-i18n>По умолчанию</button>
+        <button class="btn" id="bRand" data-i18n data-i18n-title="Random parameters and trajectory" title="Random parameters and trajectory">Random</button>
+        <button class="btn ghost" id="bDef" data-i18n>Defaults</button>
       </div>
     </div>
     <div class="ctls" id="ctls"></div>
     <details class="glob" open>
-      <summary data-i18n>Общие настройки</summary>
+      <summary data-i18n>General settings</summary>
       <div class="ctls" id="gctls"></div>
     </details>
   </section>
 
-  <section class="stage" data-i18n-aria="Превью" aria-label="Превью">
+  <section class="stage" data-i18n-aria="Preview" aria-label="Preview">
     <div class="screen"><canvas id="cv" width="1080" height="1920"></canvas></div>
     <div class="bar">
-      <button class="btn ghost" id="bReplay" data-i18n data-i18n-title="Тот же сид — та же траектория" title="Тот же сид — та же траектория">Повтор</button>
-      <button class="btn ghost" id="bNew" data-i18n data-i18n-title="Новый сид" title="Новый сид">Новый запуск</button>
-      <button class="btn ghost" id="bPause" data-i18n>Пауза</button>
+      <button class="btn ghost" id="bReplay" data-i18n data-i18n-title="Same seed, same trajectory" title="Same seed, same trajectory">Replay</button>
+      <button class="btn ghost" id="bNew" data-i18n data-i18n-title="New seed" title="New seed">New run</button>
+      <button class="btn ghost" id="bPause" data-i18n>Pause</button>
       <span class="seed" id="seed"></span>
     </div>
     <div class="rec">
-      <label class="sel"><span data-i18n>Длина ролика</span>
-        <select id="recLen"><option value="15" data-i18n>15 с</option><option value="30" selected data-i18n>30 с</option><option value="60" data-i18n>60 с</option><option value="0" data-i18n>До остановки</option></select>
+      <label class="sel"><span data-i18n>Clip length</span>
+        <select id="recLen" data-i18n-aria="Clip length" aria-label="Clip length"><option value="15" data-i18n>15 s</option><option value="30" selected data-i18n>30 s</option><option value="60" data-i18n>60 s</option><option value="0" data-i18n>Until stopped</option></select>
       </label>
-      <button class="btn rec-btn" id="bRec" data-i18n>● Записать</button>
-      <button class="btn ghost" id="bShare" data-i18n>Ссылка на пресет</button>
+      <button class="btn rec-btn" id="bRec" data-i18n>● Record</button>
+      <button class="btn ghost" id="bShare" data-i18n>Preset link</button>
     </div>
     <p class="status" id="status" role="status"></p>
     <div class="out" id="out" hidden>
       <video id="vid" controls playsinline></video>
       <div class="outbtns">
-        <a class="btn" id="dlWebm" download data-i18n>Скачать</a>
-        <button class="btn ghost" id="bMp4" data-i18n>Сконвертировать в MP4</button>
+        <a class="btn" id="dlWebm" download data-i18n>Download</a>
+        <button class="btn ghost" id="bMp4" data-i18n>Convert to MP4</button>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="band foot">
-  <p data-i18n>Всё считается в браузере: физика, звук и запись. Сервер нужен только для ссылок на пресеты и конвертации в MP4.</p>
-  <p><span data-i18n>Лицензия:</span> <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> · © 2026 dzdu</p>
+  <p data-i18n>Everything runs in your browser: physics, sound and recording. The server is only used for preset links and MP4 conversion.</p>
+  <p><span data-i18n>License:</span> <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> · © 2026 dzdu</p>
 </footer>
 <script src="i18n.js"></script>
-<script src="i18n-engines.js"></script>
+<script src="i18n-ru.js"></script>
 <script src="core.js"></script>
 <script src="engines/escape.js"></script>
 <script src="engines/cascade.js"></script>

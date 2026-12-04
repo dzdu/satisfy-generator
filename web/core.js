@@ -13,12 +13,12 @@ const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Mat
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const PAL = {
-  sunset: ['Закат', t => `hsl(${8 + t * 42},100%,${54 + t * 6}%)`],
-  rainbow: ['Радуга', t => `hsl(${t * 320},95%,60%)`],
-  lime: ['Лайм', t => `hsl(${72 + t * 80},95%,55%)`],
-  ice: ['Лёд', t => `hsl(${180 + t * 80},90%,62%)`],
-  candy: ['Конфета', t => `hsl(${290 + t * 75},90%,64%)`],
-  mono: ['Белый', t => `hsl(40,25%,${94 - t * 32}%)`],
+  sunset: ['Sunset', t => `hsl(${8 + t * 42},100%,${54 + t * 6}%)`],
+  rainbow: ['Rainbow', t => `hsl(${t * 320},95%,60%)`],
+  lime: ['Lime', t => `hsl(${72 + t * 80},95%,55%)`],
+  ice: ['Ice', t => `hsl(${180 + t * 80},90%,62%)`],
+  candy: ['Candy', t => `hsl(${290 + t * 75},90%,64%)`],
+  mono: ['White', t => `hsl(40,25%,${94 - t * 32}%)`],
 };
 const palOpts = Object.entries(PAL).map(([k, v]) => [k, v[0]]);
 const pal = (k, t) => (PAL[k] || PAL.rainbow)[1](clamp(t, 0, 1));
@@ -135,7 +135,7 @@ const ARENA = 470;
 const R_ = (k, l, min, max, s) => ({ k, l, t: 'r', min, max, s });
 const S_ = (k, l, o) => ({ k, l, t: 's', o });
 const C_ = (k, l) => ({ k, l, t: 'c' });
-const TRAIL = S_('trail', 'След шарика', [['0', 'Нет'], ['10', 'Короткий'], ['36', 'Длинный']]);
+const TRAIL = S_('trail', 'Ball trail', [['0', 'None'], ['10', 'Short'], ['36', 'Long']]);
 
 
 /* ===== Registry ===== */

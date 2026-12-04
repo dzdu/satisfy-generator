@@ -1,4 +1,4 @@
-/* Mode: cascade multiplier (Каскад-множитель).
+/* Mode: cascade multiplier.
    Concentric rotating rings with gaps. A ball that passes OUTWARD through a gap multiplies (×2, ×3 or by the gate label).
    Rules that keep the count honest:
    - b.L = index of the ring the ball is inside; it only ever grows, so a ball multiplies at most once per ring.
@@ -18,7 +18,7 @@ const GATE = {
   x3: { add: 2, col: '#ffb54a', cap: 4 },
   p5: { add: 5, col: '#5fd8ff', cap: 5.5 },
 };
-const MODES = [['x2', '×2 на каждом кольце'], ['x3', '×3 на каждом кольце'], ['gates', 'Ворота: ×2 / ×3 / +5 / пусто']];
+const MODES = [['x2', '×2 per ring'], ['x3', '×3 per ring'], ['gates', 'Gates: ×2 / ×3 / +5 / empty']];
 
 // After a wall bounce make sure the ball leaves the wall at ≥ ~25°, so nothing skates around an annulus forever.
 // Also jitter the bounce a little: reflections off concentric circles conserve angular momentum, and without
@@ -61,19 +61,18 @@ function sepGroup(B) {                 // pairwise elastic push-apart for a hand
     const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny; if (vn < 0) { b.vx += vn * nx; b.vy += vn * ny; o.vx -= vn * nx; o.vy -= vn * ny; }
   }
 }
-const plural = N => N % 10 === 1 && N % 100 !== 11 ? 'шарик' : (N % 10 >= 2 && N % 10 <= 4 && (N % 100 < 10 || N % 100 >= 20)) ? 'шарика' : 'шариков';
 
 const E = {
   params: [
-    S_('mode', 'Множитель', MODES),
-    R_('rings', 'Колец', 1, 16, 1), R_('outerR', 'Внешний радиус', 200, 430, 5), R_('innerR', 'Внутренний радиус', 40, 200, 5),
-    R_('th', 'Толщина кольца', 4, 24, 1), R_('gap', 'Размер прохода, °', 14, 90, 1), R_('gaps', 'Проходов в кольце', 1, 4, 1),
-    R_('shift', 'Сдвиг проходов (спираль), °', 0, 60, 1), R_('spin', 'Скорость вращения', 0, 3, .05), C_('alt', 'Соседние кольца крутятся навстречу'),
-    R_('breath', 'Кольца дышат (сжатие/расширение)', 0, .15, .01),
-    R_('ballR', 'Размер шарика', 4, 30, 1), R_('balls', 'Шариков в начале', 1, 4, 1), R_('grav', 'Гравитация', 0, 2000, 10),
-    R_('kick', 'Минимальная скорость отскока', 0, 1500, 10),
-    C_('collide', 'Шарики сталкиваются'), C_('pop', 'Пройденные кольца лопаются'), C_('labels', 'Точки-множители на проходах'),
-    R_('maxBalls', 'Максимум шариков', 10, 800, 10), S_('palette', 'Палитра', palOpts), C_('glow', 'Неоновое свечение'), TRAIL,
+    S_('mode', 'Multiplier', MODES),
+    R_('rings', 'Ring count', 1, 16, 1), R_('outerR', 'Outer radius', 200, 430, 5), R_('innerR', 'Inner radius', 40, 200, 5),
+    R_('th', 'Ring thickness', 4, 24, 1), R_('gap', 'Gap size, °', 14, 90, 1), R_('gaps', 'Gaps per ring', 1, 4, 1),
+    R_('shift', 'Gap offset (spiral), °', 0, 60, 1), R_('spin', 'Rotation speed', 0, 3, .05), C_('alt', 'Adjacent rings counter-rotate'),
+    R_('breath', 'Breathing rings (shrink/expand)', 0, .15, .01),
+    R_('ballR', 'Ball size', 4, 30, 1), R_('balls', 'Starting balls', 1, 4, 1), R_('grav', 'Gravity', 0, 2000, 10),
+    R_('kick', 'Min bounce speed', 0, 1500, 10),
+    C_('collide', 'Ball collisions'), C_('pop', 'Passed rings pop'), C_('labels', 'Multiplier dots on gaps'),
+    R_('maxBalls', 'Max balls', 10, 800, 10), S_('palette', 'Palette', palOpts), C_('glow', 'Neon glow'), TRAIL,
   ],
   init(S, p) {
     const n = Math.max(1, p.rings | 0), s0 = 1 - p.breath, s1 = 1 + p.breath;
@@ -206,7 +205,7 @@ const E = {
     S.sfx(5 + Math.round(L / S.n * 10), .3);
   },
   done(S) { return !!S.end; },
-  count(S) { return S.end ? `Итого: ${S.balls.length} ${plural(S.balls.length)}` : `Шариков: ${S.balls.length}`; },
+  count(S) { return Z.t(S.end ? 'Total: {n} balls' : 'Balls: {n}', { n: S.balls.length }); },
   draw(c, S, p) {
     const t = S.t, n = S.n, ht = S.ht;
     c.lineCap = 'round'; c.lineJoin = 'round';
@@ -315,14 +314,14 @@ const E = {
 const base = { mode: 'x2', rings: 8, outerR: 400, innerR: 95, th: 10, gap: 50, gaps: 2, shift: 18, spin: 1.5, alt: true, breath: 0, ballR: 12, balls: 1,
   grav: 800, kick: 750, collide: false, pop: false, labels: true, maxBalls: 500, palette: 'rainbow', glow: true, trail: '0' };
 Z.register('cascade', E, [
-  { id: 'cascade', title: 'Сколько шариков будет в конце?', name: 'Каскад-множитель', desc: 'Каждое пройденное кольцо удваивает шарик. Сколько их будет к краю?', def: { ...base } },
-  { id: 'cascadegates', title: 'Какие ворота выпадут?', name: 'Ворота ×2 ×3', desc: 'В кольцах разные проходы: ×2, ×3, +5 и пустые. Итог каждый раз другой.',
+  { id: 'cascade', title: 'How many balls at the end?', name: 'Multiplier Cascade', desc: 'Every ring passed doubles the ball. How many will reach the edge?', def: { ...base } },
+  { id: 'cascadegates', title: 'Which gate will it hit?', name: 'Gates ×2 ×3', desc: 'Rings have different gates: ×2, ×3, +5 and empty. A new result every time.',
     def: { ...base, mode: 'gates', rings: 6, outerR: 380, innerR: 110, th: 12, gap: 34, gaps: 3, shift: 25, spin: .8, ballR: 11, maxBalls: 800, palette: 'sunset', trail: '0' } },
-  { id: 'cascadetriple', title: 'Каждое кольцо утраивает шарики', name: 'Тройной каскад', desc: 'Каждое кольцо утраивает шарики, а шарики толкаются друг с другом.',
+  { id: 'cascadetriple', title: 'Every ring triples the balls', name: 'Triple Cascade', desc: 'Every ring triples the balls, and the balls bump into each other.',
     def: { ...base, mode: 'x3', rings: 6, outerR: 350, innerR: 90, th: 9, gap: 50, gaps: 2, shift: 30, spin: 1.3, ballR: 10, maxBalls: 800, collide: true, palette: 'ice', trail: '0', grav: 900 } },
-  { id: 'cascadepop', title: 'Кольца лопаются за шариками', name: 'Лопающийся каскад', desc: 'Дышащие кольца ×2, а пройденные всеми кольца разлетаются на осколки.',
+  { id: 'cascadepop', title: 'Rings pop behind the balls', name: 'Popping Cascade', desc: 'Breathing ×2 rings that shatter once every ball has passed.',
     def: { ...base, rings: 6, balls: 2, outerR: 390, innerR: 85, th: 14, gap: 54, gaps: 2, shift: 40, spin: 1.5, alt: false, breath: .08, ballR: 13, maxBalls: 300, pop: true, collide: true, palette: 'candy', trail: '0', grav: 700 } },
-  { id: 'cascadespiral', title: 'Спираль удвоения', name: 'Спиральный каскад', desc: 'Тонкие кольца с проходами, закрученными в спираль. ×2 на каждом.',
+  { id: 'cascadespiral', title: 'The doubling spiral', name: 'Spiral Cascade', desc: 'Thin rings with gaps twisted into a spiral. ×2 on each.',
     def: { ...base, rings: 9, outerR: 410, innerR: 75, th: 6, gap: 40, gaps: 3, shift: 14, spin: .9, alt: false, ballR: 9, maxBalls: 600, palette: 'lime', trail: '0', grav: 600, kick: 650 } },
 ]);
 })(globalThis.Z);

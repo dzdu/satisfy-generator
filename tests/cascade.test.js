@@ -1,4 +1,4 @@
-// Invariants for the cascade (Каскад-множитель) mode and all its cards.
+// Invariants for the cascade mode and all its cards.
 // Run: node tests/cascade.test.js
 const Z = require('./harness');
 const E = Z.ENG.cascade;

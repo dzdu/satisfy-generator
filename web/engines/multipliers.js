@@ -1,4 +1,4 @@
-/* Mode: multipliers (Множители).
+/* Mode: multipliers.
    A big neon circle with nested half-rings ("U" bowls, open at the top) around its centre. Balls drop from the marker at the top,
    roll along and between the rings; multiplier coins ("x2" … "x10") sit on the rings (fixed or sliding). A ball that touches a coin
    for the first time turns into N balls (the clones pop out of the coin). Rings can rotate, swing or stand still (then they have holes).
@@ -58,17 +58,17 @@ function collideGrid(B, e) {
 const E = {
   interp: true, // core draws balls between physics steps (smooth motion)
   params: [
-    R_('arcs', 'Полуколец', 2, 8, 1), R_('spin', 'Скорость вращения полуколец', 0, 2, .05),
-    S_('spinMode', 'Как двигаются полукольца', [['alt', 'Крутятся навстречу'], ['same', 'Крутятся в одну сторону'], ['swing', 'Качаются']]),
-    R_('hole', 'Отверстие в полукольце, °', 0, 60, 1),
-    R_('coins', 'Монеток-множителей', 1, 14, 1), R_('vMin', 'Множитель от', 2, 10, 1), R_('vMax', 'Множитель до', 2, 10, 1),
-    S_('coinMove', 'Монетки', [['fixed', 'Стоят на месте'], ['slide', 'Скользят по дуге']]), R_('coinR', 'Размер монеток', 24, 56, 1),
-    S_('side', 'Откуда выстрел', [['left', 'Слева'], ['right', 'Справа'], ['random', 'Случайно']]), R_('shot', 'Сила выстрела', 600, 2000, 10),
-    R_('fan', 'Скорость вылета из монетки', 300, 1400, 10),
-    R_('grav', 'Скорость падения', 300, 2500, 10), R_('ballR', 'Размер шарика', 6, 20, 1), R_('bounce', 'Упругость', .05, .95, .01), R_('kick', 'Минимальная скорость отскока', 0, 1400, 10),
-    R_('maxBalls', 'Максимум шариков', 20, 800, 10), C_('collide', 'Шарики сталкиваются'),
-    S_('ballCol', 'Цвет шариков', [['red', 'Красные'], ['white', 'Белые'], ['gold', 'Золотые'], ['mint', 'Мятные'], ['gen', 'По поколению (палитра)']]),
-    S_('palette', 'Палитра', palOpts), C_('glow', 'Неоновое свечение'), TRAIL,
+    R_('arcs', 'Half-ring count', 2, 8, 1), R_('spin', 'Half-ring rotation speed', 0, 2, .05),
+    S_('spinMode', 'Half-ring motion', [['alt', 'Counter-rotate'], ['same', 'Rotate one way'], ['swing', 'Sway']]),
+    R_('hole', 'Half-ring opening, °', 0, 60, 1),
+    R_('coins', 'Multiplier coins|2', 1, 14, 1), R_('vMin', 'Multiplier min', 2, 10, 1), R_('vMax', 'Multiplier max', 2, 10, 1),
+    S_('coinMove', 'Coins', [['fixed', 'Static'], ['slide', 'Slide along arc']]), R_('coinR', 'Coin size', 24, 56, 1),
+    S_('side', 'Shot origin', [['left', 'Left'], ['right', 'Right'], ['random', 'Random|2']]), R_('shot', 'Shot power', 600, 2000, 10),
+    R_('fan', 'Coin exit speed', 300, 1400, 10),
+    R_('grav', 'Fall speed', 300, 2500, 10), R_('ballR', 'Ball size', 6, 20, 1), R_('bounce', 'Bounciness', .05, .95, .01), R_('kick', 'Min bounce speed', 0, 1400, 10),
+    R_('maxBalls', 'Max balls', 20, 800, 10), C_('collide', 'Ball collisions'),
+    S_('ballCol', 'Ball color|2', [['red', 'Red'], ['white', 'White|2'], ['gold', 'Gold|2'], ['mint', 'Mint'], ['gen', 'By generation (palette)']]),
+    S_('palette', 'Palette', palOpts), C_('glow', 'Neon glow'), TRAIL,
   ],
   init(S, p) {
     const n = clamp(p.arcs | 0, 2, 8), Rmax = 430, R0 = n > 5 ? 56 : 66, sp = (Rmax - R0) / (n - 1), th = 6;
@@ -235,7 +235,7 @@ const E = {
     if (S.capT > 3 || idle || S.t > 32) S.endT += h; else S.endT = 0;
   },
   done: S => S.endT > 2.5 || S.t > 40,
-  count: S => `Шариков: ${S.balls.length}`,
+  count: S => Z.t('Balls: {n}', { n: S.balls.length }),
   draw(c, S, p) {
     const g = p.glow;
     c.lineCap = 'round';
@@ -299,17 +299,17 @@ const E = {
 const base = { arcs: 5, spin: 0, spinMode: 'alt', hole: 22, coins: 6, vMin: 3, vMax: 7, coinMove: 'fixed', coinR: 50, side: 'left', shot: 1250, fan: 800,
   grav: 1100, ballR: 14, bounce: .6, kick: 650, maxBalls: 220, collide: true, ballCol: 'red', palette: 'rainbow', glow: true, trail: '0' };
 Z.register('multipliers', E, [
-  { id: 'multipliers', title: 'Сколько шариков будет в конце?', name: 'Множители',
-    desc: 'Один шарик выстреливает сбоку, попадает в монетку x3…x7 — и монетка выстреливает столько же шариков, они бьют следующие монетки.',
+  { id: 'multipliers', title: 'How many balls at the end?', name: 'Multipliers',
+    desc: 'One ball fires from the side and hits an x3…x7 coin, which fires that many balls at the next coins.',
     def: { ...base } },
-  { id: 'multipliersslide', title: 'Монетки ездят — успеешь посчитать?', name: 'Скользящие монетки',
-    desc: 'Выстрел справа, монетки-множители катаются туда-сюда по дугам и отстреливают белые шарики веером.',
+  { id: 'multipliersslide', title: 'Moving coins: can you keep count?', name: 'Sliding Coins',
+    desc: 'A shot from the right; multiplier coins slide back and forth along arcs, firing fans of white balls.',
     def: { ...base, arcs: 5, hole: 26, coins: 7, vMin: 4, vMax: 7, maxBalls: 180, coinMove: 'slide', side: 'right', ballCol: 'white' } },
-  { id: 'multipliersspin', title: 'Вихрь множителей', name: 'Вихрь множителей',
-    desc: 'Полукольца крутятся навстречу друг другу, монетки x2–x4 едут вместе с ними, шарики меняют цвет с каждым множителем.',
+  { id: 'multipliersspin', title: 'Multiplier Whirl', name: 'Multiplier Whirl',
+    desc: 'Half-rings counter-rotate carrying x2–x4 coins, and balls change color with each multiplier.',
     def: { ...base, arcs: 6, spin: .45, hole: 0, coins: 8, vMin: 3, vMax: 5, coinR: 40, ballR: 11, side: 'random', ballCol: 'gen', palette: 'rainbow', maxBalls: 200 } },
-  { id: 'multipliersbig', title: 'x10 — сколько выдержит круг?', name: 'Крупные множители',
-    desc: 'Мало монеток, но жирные: x6…x10 — одна монетка выстреливает сразу десяток шариков. Полукольца качаются.',
+  { id: 'multipliersbig', title: 'x10: how much can the circle hold?', name: 'Big Multipliers',
+    desc: 'Few coins, but huge: x6…x10, so one coin fires ten balls at once. Half-rings sway.',
     def: { ...base, arcs: 4, spinMode: 'swing', spin: .7, hole: 0, coins: 5, vMin: 5, vMax: 10, coinR: 54, side: 'right', ballCol: 'gold', maxBalls: 320, ballR: 12 } },
 ]);
 })(globalThis.Z);

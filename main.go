@@ -1,4 +1,4 @@
-// Command satisfy-generator serves the "Генератор залипалок" web app.
+// Command satisfy-generator serves the Satisfying Animation Generator web app.
 //
 // Everything visual runs in the browser. The server:
 //   - serves the static frontend (embedded into the binary);
@@ -141,7 +141,7 @@ var sceneRe = regexp.MustCompile(`^[a-z]{2,20}$`)
 
 func (s *server) createPreset(w http.ResponseWriter, r *http.Request) {
 	if !s.rate.allow(clientIP(r)) {
-		http.Error(w, "слишком много запросов", http.StatusTooManyRequests)
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
 	var p preset
@@ -210,18 +210,18 @@ func (s *server) getPreset(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) convert(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.ffmpeg == "" {
-		http.Error(w, "ffmpeg не установлен на сервере", http.StatusNotImplemented)
+		http.Error(w, "ffmpeg is not installed on the server", http.StatusNotImplemented)
 		return
 	}
 	if !s.rate.allow(clientIP(r)) {
-		http.Error(w, "слишком много запросов", http.StatusTooManyRequests)
+		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
 	select {
 	case s.sem <- struct{}{}:
 		defer func() { <-s.sem }()
 	case <-time.After(30 * time.Second):
-		http.Error(w, "сервер занят, попробуйте позже", http.StatusServiceUnavailable)
+		http.Error(w, "server is busy, try again later", http.StatusServiceUnavailable)
 		return
 	case <-r.Context().Done():
 		return
@@ -243,11 +243,11 @@ func (s *server) convert(w http.ResponseWriter, r *http.Request) {
 	n, err := io.Copy(f, http.MaxBytesReader(w, r.Body, s.cfg.maxUpload))
 	f.Close()
 	if err != nil {
-		http.Error(w, "файл слишком большой или загрузка прервалась", http.StatusRequestEntityTooLarge)
+		http.Error(w, "file too large or upload interrupted", http.StatusRequestEntityTooLarge)
 		return
 	}
 	if n < 1024 {
-		http.Error(w, "пустой файл", http.StatusBadRequest)
+		http.Error(w, "empty file", http.StatusBadRequest)
 		return
 	}
 
@@ -266,7 +266,7 @@ func (s *server) convert(w http.ResponseWriter, r *http.Request) {
 	)
 	if msg, err := cmd.CombinedOutput(); err != nil {
 		log.Printf("ffmpeg: %v: %s", err, msg)
-		http.Error(w, "ffmpeg не смог обработать файл", http.StatusUnprocessableEntity)
+		http.Error(w, "ffmpeg could not process the file", http.StatusUnprocessableEntity)
 		return
 	}
 	res, err := os.Open(out)

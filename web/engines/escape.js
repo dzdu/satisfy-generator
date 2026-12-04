@@ -1,4 +1,4 @@
-/* Mode: escape from rings (Побег из колец, Неоновые кольца, ...).
+/* Mode: escape from rings (Escape the Rings, Neon Rings, ...).
    Concentric rotating rings with gaps; a ball with gravity bounces inside the innermost intact ring
    and escapes ring by ring; a passed ring breaks.
 
@@ -35,24 +35,24 @@ function setGaps(r, k, h, off) { r.gaps = []; for (let j = 0; j < k; j++) r.gaps
 
 const E = {
   params: [
-    R_('rings', 'Колец', 1, 80, 1), R_('outerR', 'Внешний радиус', 250, 520, 5), R_('innerR', 'Внутренний радиус', 40, 300, 5),
-    R_('th', 'Толщина кольца', 1, 40, 1),
-    S_('look', 'Вид колец', [['solid', 'Сплошные'], ['dashed', 'Пунктир (сегменты)'], ['lines', 'Тонкие линии (текстура)'], ['double', 'Двойная линия'], ['gradient', 'Градиент по кругу']]),
-    C_('glow', 'Неоновое свечение'),
-    R_('gaps', 'Проходов в кольце (0 — только прочность)', 0, 4, 1), R_('gap', 'Размер прохода, °', 8, 120, 1),
-    S_('layout', 'Расположение проходов', [['spiral', 'Спираль (сдвиг)'], ['zigzag', 'Зигзаг (напротив)'], ['random', 'Вразброс']]),
-    R_('shift', 'Сдвиг проходов (спираль), °', 0, 180, 1),
-    S_('rotMode', 'Вращение', [['same', 'Все в одну сторону'], ['alt', 'Соседние навстречу'], ['accel', 'Ускоряется с каждым кольцом'], ['osc', 'Качается волной']]),
-    R_('spin', 'Скорость вращения', 0, 4, .05),
-    R_('hp', 'Прочность кольца (ударов, 0 — нет)', 0, 12, 1), C_('hpUp', 'Прочность растёт к краю'),
-    R_('ballR', 'Размер шарика', 5, 60, 1), R_('grow', 'Шарик растёт с каждым кольцом', 0, 4, .5),
-    S_('ballColor', 'Цвет шарика', [['white', 'Белый'], ['ring', 'Цвет разбитого кольца'], ['palette', 'Из палитры']]),
-    R_('balls', 'Шариков в начале', 1, 8, 1), C_('split', 'Шарик делится, пробив кольцо'), R_('maxBalls', 'Максимум шариков', 2, 100, 1),
-    R_('grav', 'Гравитация', 0, 3000, 10), R_('kick', 'Минимальная скорость отскока', 0, 2000, 10), R_('vmax', 'Максимальная скорость', 600, 3500, 50),
-    S_('brk', 'Разрушение кольца', [['dots', 'Осыпается точками'], ['shards', 'Разлетается осколками'], ['fade', 'Растворяется'], ['flash', 'Вспышка']]),
-    S_('palette', 'Палитра', palOpts),
-    S_('trailStyle', 'Вид следа', [['line', 'Линия'], ['dots', 'Точки'], ['comet', 'Комета']]), TRAIL,
-    C_('pitch', 'Звук выше с каждым кольцом'),
+    R_('rings', 'Ring count', 1, 80, 1), R_('outerR', 'Outer radius', 250, 520, 5), R_('innerR', 'Inner radius', 40, 300, 5),
+    R_('th', 'Ring thickness', 1, 40, 1),
+    S_('look', 'Ring style', [['solid', 'Solid'], ['dashed', 'Dashed (segments)'], ['lines', 'Fine lines (texture)'], ['double', 'Double line'], ['gradient', 'Circular gradient']]),
+    C_('glow', 'Neon glow'),
+    R_('gaps', 'Gaps per ring (0 = durability only)', 0, 4, 1), R_('gap', 'Gap size, °', 8, 120, 1),
+    S_('layout', 'Gap layout', [['spiral', 'Spiral (offset)'], ['zigzag', 'Zigzag (opposite)'], ['random', 'Scattered']]),
+    R_('shift', 'Gap offset (spiral), °', 0, 180, 1),
+    S_('rotMode', 'Rotation', [['same', 'All one way'], ['alt', 'Adjacent counter-rotate'], ['accel', 'Speeds up each ring'], ['osc', 'Wave sway']]),
+    R_('spin', 'Rotation speed', 0, 4, .05),
+    R_('hp', 'Ring durability (hits, 0 = off)', 0, 12, 1), C_('hpUp', 'Durability grows outward'),
+    R_('ballR', 'Ball size', 5, 60, 1), R_('grow', 'Ball grows each ring', 0, 4, .5),
+    S_('ballColor', 'Ball color', [['white', 'White'], ['ring', 'Broken ring color'], ['palette', 'From palette']]),
+    R_('balls', 'Starting balls', 1, 8, 1), C_('split', 'Ball splits on breaking a ring'), R_('maxBalls', 'Max balls', 2, 100, 1),
+    R_('grav', 'Gravity', 0, 3000, 10), R_('kick', 'Min bounce speed', 0, 2000, 10), R_('vmax', 'Max speed', 600, 3500, 50),
+    S_('brk', 'Ring break effect', [['dots', 'Crumbles into dots'], ['shards', 'Shatters'], ['fade', 'Dissolves'], ['flash', 'Flash']]),
+    S_('palette', 'Palette', palOpts),
+    S_('trailStyle', 'Trail style', [['line', 'Line'], ['dots', 'Dots'], ['comet', 'Comet']]), TRAIL,
+    C_('pitch', 'Pitch rises each ring'),
   ],
 
   init(S, p) {
@@ -297,8 +297,8 @@ const E = {
 
   count(S, p) {
     const left = S.rings.length - S.broken;
-    if (p.split) return `Шариков: ${S.balls.length} · колец: ${left}`;
-    return `Колец: ${left} / ${S.rings.length}`;
+    if (p.split) return Z.t('Balls: {n} · rings: {r}', { n: S.balls.length, r: left });
+    return Z.t('Rings: {r} / {n}', { r: left, n: S.rings.length });
   },
 
   /* ---------- drawing ---------- */
@@ -446,24 +446,24 @@ const base = { outerR: 470, innerR: 110, th: 6, look: 'solid', glow: false, gaps
   brk: 'dots', palette: 'sunset', trailStyle: 'line', trail: '10', pitch: true };
 
 Z.register('escape', E, [
-  { id: 'escape', title: 'Сможет ли шарик выбраться?', name: 'Побег из колец', desc: 'Плотная оранжевая спираль колец: шарик пробивает их по одному, кольцо осыпается точками.',
+  { id: 'escape', title: 'Can the ball escape?', name: 'Ring Escape', desc: 'A tight orange spiral of rings: the ball breaks through one by one as each ring crumbles into dots.',
     def: { ...base, rings: 26, innerR: 105, outerR: 480, th: 6, gap: 54, shift: 80, spin: 1.1, ballR: 16, palette: 'sunset', brk: 'dots', trail: '0' } },
-  { id: 'neon', title: 'Сколько колец он пробьёт?', name: 'Неоновые кольца', desc: 'Светящиеся зелёные кольца крутятся навстречу друг другу, пробитое кольцо вспыхивает.',
+  { id: 'neon', title: 'How many rings will it break?', name: 'Neon Rings', desc: 'Glowing green rings counter-rotate, and each broken ring flashes.',
     def: { ...base, rings: 10, innerR: 100, outerR: 470, th: 9, glow: true, gap: 44, layout: 'zigzag', shift: 40, rotMode: 'alt', spin: .9, ballR: 15,
       ballColor: 'ring', palette: 'lime', brk: 'flash', trailStyle: 'comet', trail: '36', grav: 1000 } },
-  { id: 'escapespiral', title: 'Шарик в спиральной воронке', name: 'Спиральная воронка', desc: 'Десятки колец с проходами по спирали, градиент по кругу; кольца разлетаются осколками, шарик растёт.',
+  { id: 'escapespiral', title: 'A ball in a spiral funnel', name: 'Spiral Funnel', desc: 'Dozens of rings with spiral gaps and a circular gradient; rings shatter as the ball grows.',
     def: { ...base, rings: 20, innerR: 90, outerR: 490, th: 10, look: 'gradient', gap: 48, shift: 75, rotMode: 'accel', spin: .8, ballR: 12, grow: .5,
       ballColor: 'ring', palette: 'rainbow', brk: 'shards', trailStyle: 'line', trail: '10' } },
-  { id: 'escapedash', title: 'Пунктир не удержит', name: 'Пунктирные кольца', desc: 'Белые сегментированные кольца с двумя проходами, пробитое растворяется.',
+  { id: 'escapedash', title: 'Dashes can\'t hold it', name: 'Dashed Rings', desc: 'White segmented rings with two gaps; broken rings dissolve.',
     def: { ...base, rings: 15, innerR: 110, outerR: 485, th: 11, look: 'dashed', gaps: 2, gap: 34, layout: 'random', rotMode: 'same', spin: .8, ballR: 14,
       ballColor: 'palette', palette: 'mono', brk: 'fade', trailStyle: 'comet', trail: '10', glow: false } },
-  { id: 'escapehp', title: 'Хватит ли ударов?', name: 'Кольца с прочностью', desc: 'Толстые кольца с точками прочности: каждое нужно проскочить через проход или выбить ударами.',
+  { id: 'escapehp', title: 'Enough hits to break out?', name: 'Tough Rings', desc: 'Thick rings with hit points: slip through the gap or smash your way out.',
     def: { ...base, rings: 8, innerR: 120, outerR: 470, th: 26, look: 'solid', gaps: 1, gap: 22, layout: 'zigzag', rotMode: 'same', spin: .7, hp: 3, hpUp: true,
       ballR: 18, ballColor: 'white', palette: 'candy', brk: 'shards', trailStyle: 'line', trail: '10', grav: 1100 } },
-  { id: 'escapewave', title: 'Каждое кольцо — новый шарик', name: 'Кольца-волна', desc: 'Двойные кольца качаются волной; пробив кольцо, шарик делится — к концу их целая стая.',
+  { id: 'escapewave', title: 'Every ring, a new ball', name: 'Wave Rings', desc: 'Double rings sway in a wave; the ball splits at every ring, ending as a whole swarm.',
     def: { ...base, rings: 20, innerR: 110, outerR: 480, th: 10, look: 'double', gaps: 1, gap: 40, shift: 90, rotMode: 'osc', spin: 1, balls: 1, split: true, maxBalls: 8,
       ballR: 13, ballColor: 'palette', palette: 'candy', brk: 'dots', trailStyle: 'dots', trail: '10', glow: false } },
-  { id: 'escapegroove', title: 'Пластинка с секретом', name: 'Виниловые кольца', desc: 'Широкие кольца из тонких линий, как бороздки пластинки; проходы вразброс.',
+  { id: 'escapegroove', title: 'A record with a secret', name: 'Vinyl Rings', desc: 'Wide rings of fine lines like record grooves, with scattered gaps.',
     def: { ...base, rings: 12, innerR: 100, outerR: 480, th: 22, look: 'lines', gaps: 1, gap: 50, layout: 'random', rotMode: 'same', spin: 1.3, ballR: 16,
       ballColor: 'ring', palette: 'ice', brk: 'dots', trailStyle: 'comet', trail: '36', glow: false } },
 ]);

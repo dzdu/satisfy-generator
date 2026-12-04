@@ -70,5 +70,19 @@ select{width:100%;font:inherit;font-size:16px;padding:9px 11px;border-radius:10p
 @media(max-width:900px){
   .work{grid-template-columns:minmax(0,1fr)}
   .stage{position:static;order:-1;max-width:440px;width:100%;justify-self:center}
+  #cv{max-height:62vh}
+  /* phone: the record row becomes a bar pinned to the bottom of the screen */
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .rec{position:fixed;left:0;right:0;bottom:0;z-index:5;flex-wrap:nowrap;gap:8px;
+    padding:10px max(4vw,12px) calc(10px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);
+    box-shadow:0 -8px 24px -16px rgba(0,0,0,.5)}
+  .rec .sel{flex:1 1 0}.rec .sel span{display:none}
+  .rec .btn{padding:0 12px}
+  .top{padding-bottom:4px}.lead{font-size:14px}
+  .top h1{font-size:26px;padding-right:110px}
+  .card{width:128px;padding:6px;gap:4px}
+  .card b{font-size:13px}
+  .card span{font-size:12px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+@media(max-width:600px){.lead{display:none}.top h1{margin:0}}

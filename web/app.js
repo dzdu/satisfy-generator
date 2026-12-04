@@ -4,10 +4,10 @@ const T = Z.t;
 const { W, H, CX, CY, clamp, rr, R_, S_, C_, ENG, CARDS, cardById, makeSim, advance, render } = Z;
 const rnd = Math.random;
 const GPARAMS = [
-  R_('speed', 'Скорость симуляции', .25, 3, .05),
-  { k: 'title', l: 'Свой заголовок (по умолчанию без надписей)', t: 't' },
-  C_('counter', 'Счётчик внизу'), C_('sound', 'Звук'), C_('auto', 'Автоперезапуск'),
-  S_('bg', 'Фон', [['dark', 'Тёмный'], ['black', 'Чёрный'], ['violet', 'Фиолетовая дымка'], ['teal', 'Морская дымка']]),
+  R_('speed', 'Simulation speed', .25, 3, .05),
+  { k: 'title', l: 'Custom title (no text by default)', t: 't' },
+  C_('counter', 'Counter at the bottom'), C_('sound', 'Sound'), C_('auto', 'Auto-restart'),
+  S_('bg', 'Background', [['dark', 'Dark'], ['black', 'Black'], ['violet', 'Violet haze'], ['teal', 'Sea haze']]),
 ];
 const GDEF = { speed: 1, title: '', counter: false, sound: true, auto: true, bg: 'dark' };
 
@@ -62,21 +62,23 @@ function thumb(el) {
     tc.setTransform(k, 0, 0, k, 0, -(CY - 540) * k); sim.eng.draw(tc, sim, sim.p); tc.setTransform(1, 0, 0, 1, 0, 0);
   } catch (e) { console.warn('thumbnail', el.dataset.id, e); }
 }
-const MODE_NAMES = { escape: 'Кольца', cascade: 'Каскад', traps: 'Ловушки', multipliers: 'Множители', glass: 'Стекло', shaft: 'Шахта', smash: 'Разбивашка', lasers: 'Лазеры', grow: 'Рост' };
+const MODE_NAMES = { escape: 'Rings', cascade: 'Cascade', traps: 'Traps', multipliers: 'Multipliers', glass: 'Glass', shaft: 'Shaft', smash: 'Smash', lasers: 'Lasers', grow: 'Grow' };
 let modeFilter = '';
 function buildModes() {
   const engs = [...new Set(CARDS.map(c => c.eng))];
-  $('modes').innerHTML = [['', T('Все')]].concat(engs.map(e => [e, T(MODE_NAMES[e] || e)]))
+  $('modes').innerHTML = [['', T('All')]].concat(engs.map(e => [e, T(MODE_NAMES[e] || e)]))
     .map(([e, l]) => `<button class="mode" role="tab" data-e="${esc(e)}" aria-selected="${e === modeFilter}">${esc(l)}</button>`).join('');
   $('modes').querySelectorAll('.mode').forEach(b => b.onclick = () => {
     modeFilter = b.dataset.e;
     $('modes').querySelectorAll('.mode').forEach(x => x.setAttribute('aria-selected', x === b));
     $('cards').querySelectorAll('.card').forEach(el => { el.hidden = !!modeFilter && cardById(el.dataset.id).eng !== modeFilter; });
     $('cards').scrollTo({ left: 0 });
+    // keep the open scene in sync with the filter: switch to the mode's first scene if the current one is hidden
+    if (modeFilter && cardById(st.cur).eng !== modeFilter) select(CARDS.find(c => c.eng === modeFilter).id);
   });
 }
 function buildCards() {
-  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${esc(c.id)}" aria-pressed="false"><canvas width="200" height="200"></canvas><b>${esc(T(c.name))}</b><span>${esc(T(c.desc))}</span></button>`).join('');
+  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${esc(c.id)}" aria-pressed="false" title="${esc(T(c.desc))}"><canvas width="200" height="200"></canvas><b>${esc(T(c.name))}</b><span>${esc(T(c.desc))}</span></button>`).join('');
   const els = [...$('cards').querySelectorAll('.card')];
   els.forEach(el => { el.onclick = () => select(el.dataset.id); });
   // Render thumbnails one at a time after first paint so the page opens instantly.
@@ -115,9 +117,9 @@ function buildGlobals() {
   });
 }
 function restart() {
-  try { S = makeSim(st.cur, params(st.cur), seed); paused = false; $('bPause').textContent = T('Пауза'); }
-  catch (e) { console.error(e); status(T('Ошибка в сцене: {msg}', { msg: e.message })); }
-  $('seed').textContent = T('сид {seed}', { seed });
+  try { S = makeSim(st.cur, params(st.cur), seed); paused = false; $('bPause').textContent = T('Pause'); }
+  catch (e) { console.error(e); status(T('Scene error: {msg}', { msg: e.message })); }
+  $('seed').textContent = T('seed {seed}', { seed });
 }
 function select(id) {
   st.cur = cardById(id).id; save(); buildControls(); restart();
@@ -151,39 +153,39 @@ function frame(now) {
       if (S.doneT > 2.5 && st.G.auto && !rec) { seed = (Math.random() * 1e9) | 0; restart(); }
     }
     if (S) render(ctx, S, st.G, true);
-  } catch (e) { console.error(e); status(T('Ошибка в сцене: {msg}. Нажмите «Новый запуск».', { msg: e.message })); paused = true; $('bPause').textContent = T('Дальше'); }
+  } catch (e) { console.error(e); status(T('Scene error: {msg}. Press “New run”.', { msg: e.message })); paused = true; $('bPause').textContent = T('Resume'); }
 }
 
 /* ===== Recording ===== */
 let rec = null, recTimer = 0, recBlob = null, recUrl = '';
 function status(t) { $('status').textContent = t; }
 function startRec() {
-  if (!window.MediaRecorder || !cv.captureStream) { status(T('Этот браузер не умеет записывать видео с canvas. Попробуйте Chrome, Edge или Firefox.')); return; }
+  if (!window.MediaRecorder || !cv.captureStream) { status(T('This browser cannot record canvas video. Try Chrome, Edge or Firefox.')); return; }
   ensureAudio();
   const tracks = [...cv.captureStream(60).getVideoTracks()];
   if (dest && st.G.sound) tracks.push(...dest.stream.getAudioTracks());
   const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   const mt = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
   const chunks = [];
-  try { rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 12e6 }); } catch (e) { status(T('Не удалось начать запись: {msg}', { msg: e.message })); rec = null; return; }
+  try { rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 12e6 }); } catch (e) { status(T('Could not start recording: {msg}', { msg: e.message })); rec = null; return; }
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     recBlob = new Blob(chunks, { type: rec.mimeType || mt || 'video/webm' }); rec = null;
     if (recUrl) URL.revokeObjectURL(recUrl); recUrl = URL.createObjectURL(recBlob);
     const ext = recBlob.type.includes('mp4') ? 'mp4' : 'webm';
     $('vid').src = recUrl; $('dlWebm').href = recUrl; $('dlWebm').download = `zalipalka-${st.cur}-${seed}.${ext}`;
-    $('dlWebm').textContent = T('Скачать .{ext}', { ext }); $('bMp4').hidden = API !== true;
-    $('out').hidden = false; $('bRec').textContent = T('● Записать'); $('bRec').classList.remove('on');
-    status(T('Готово: {mb} МБ.', { mb: (recBlob.size / 1048576).toFixed(1) }));
+    $('dlWebm').textContent = T('Download .{ext}', { ext }); $('bMp4').hidden = API !== true;
+    $('out').hidden = false; $('bRec').textContent = T('● Record'); $('bRec').classList.remove('on');
+    status(T('Done: {mb} MB.', { mb: (recBlob.size / 1048576).toFixed(1) }));
   };
-  paused = false; $('bPause').textContent = T('Пауза'); restart(); rec.start(500);
-  $('bRec').textContent = T('■ Стоп'); $('bRec').classList.add('on');
+  paused = false; $('bPause').textContent = T('Pause'); restart(); rec.start(500);
+  $('bRec').textContent = T('■ Stop'); $('bRec').classList.add('on');
   const len = +$('recLen').value, t0 = performance.now();
   clearInterval(recTimer);
   recTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000;
     if (!rec) { clearInterval(recTimer); return; }
-    status(T('Запись… {s} с', { s: s.toFixed(0) }) + (len ? T(' из {len}', { len }) : ''));
+    status(T('Recording… {s} s', { s: s.toFixed(0) }) + (len ? T(' of {len}', { len }) : ''));
     if ((len && s >= len) || (!len && S.doneT > 2.5)) stopRec();
   }, 250);
 }
@@ -203,18 +205,18 @@ async function share() {
       if (!r.ok) throw new Error(await r.text());
       const { id } = await r.json(); url = `${location.origin}${location.pathname}?p=${id}#${st.cur}`;
     } else url = `${location.origin}${location.pathname}?s=${b64e(JSON.stringify(body))}#${st.cur}`;
-    try { await navigator.clipboard.writeText(url); status(T('Ссылка скопирована: {url}', { url })); } catch (e) { status(T('Ссылка: {url}', { url })); }
-  } catch (e) { status(T('Не удалось сохранить пресет: {msg}', { msg: e.message })); }
+    try { await navigator.clipboard.writeText(url); status(T('Link copied: {url}', { url })); } catch (e) { status(T('Link: {url}', { url })); }
+  } catch (e) { status(T('Could not save the preset: {msg}', { msg: e.message })); }
 }
 async function toMp4() {
-  if (!recBlob) return; $('bMp4').disabled = true; status(T('Конвертирую в MP4…'));
+  if (!recBlob) return; $('bMp4').disabled = true; status(T('Converting to MP4…'));
   try {
     const r = await fetch('api/convert', { method: 'POST', headers: { 'Content-Type': recBlob.type || 'video/webm' }, body: recBlob });
     if (!r.ok) throw new Error((await r.text()) || r.status);
     const b = await r.blob(), u = URL.createObjectURL(b), a = $('dlWebm');
-    a.href = u; a.download = `zalipalka-${st.cur}-${seed}.mp4`; a.textContent = T('Скачать .{ext}', { ext: 'mp4' }); $('bMp4').hidden = true;
-    status(T('MP4 готов: {mb} МБ.', { mb: (b.size / 1048576).toFixed(1) }));
-  } catch (e) { status(T('Конвертация не удалась: {msg}', { msg: e.message })); }
+    a.href = u; a.download = `zalipalka-${st.cur}-${seed}.mp4`; a.textContent = T('Download .{ext}', { ext: 'mp4' }); $('bMp4').hidden = true;
+    status(T('MP4 ready: {mb} MB.', { mb: (b.size / 1048576).toFixed(1) }));
+  } catch (e) { status(T('Conversion failed: {msg}', { msg: e.message })); }
   $('bMp4').disabled = false;
 }
 async function loadPreset() {
@@ -241,8 +243,8 @@ async function loadPreset() {
       else if (d.t === 't' && typeof v === 'string') st.G[d.k] = v.slice(0, 80);
     }
     if (Number.isInteger(j.seed)) seed = j.seed;
-    buildGlobals(); select(card.id); status(T('Пресет загружен.'));
-  } catch (e) { status(T('Пресет не найден.')); }
+    buildGlobals(); select(card.id); status(T('Preset loaded.'));
+  } catch (e) { status(T('Preset not found.')); }
 }
 
 /* ===== Wire up ===== */
@@ -250,7 +252,7 @@ $('bRand').onclick = () => { ensureAudio(); randomize(); };
 $('bDef').onclick = () => { delete st.P[st.cur]; save(); buildControls(); restart(); };
 $('bReplay').onclick = () => { ensureAudio(); restart(); };
 $('bNew').onclick = () => { ensureAudio(); seed = (Math.random() * 1e9) | 0; restart(); };
-$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = T(paused ? 'Дальше' : 'Пауза'); };
+$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = T(paused ? 'Resume' : 'Pause'); };
 $('bRec').onclick = () => rec ? stopRec() : startRec();
 $('bShare').onclick = share;
 $('bMp4').onclick = toMp4;
@@ -262,8 +264,8 @@ if (CARDS.some(c => c.id === h0)) st.cur = h0;
 function applyLang() {
   Z.applyStatic();
   document.querySelectorAll('.lang .mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === Z.getLang()));
-  $('bPause').textContent = T(paused ? 'Дальше' : 'Пауза'); $('bRec').textContent = T(rec ? '■ Стоп' : '● Записать');
-  if (S) $('seed').textContent = T('сид {seed}', { seed });
+  $('bPause').textContent = T(paused ? 'Resume' : 'Pause'); $('bRec').textContent = T(rec ? '■ Stop' : '● Record');
+  if (S) $('seed').textContent = T('seed {seed}', { seed });
 }
 document.querySelectorAll('.lang .mode').forEach(b => b.onclick = () => {
   Z.setLang(b.dataset.lang); applyLang();
