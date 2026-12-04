@@ -3,7 +3,7 @@
 // sub-step, bounded speed change per bounce, no teleports), step() cost at the smallest cell size.
 // Run: node tests/smash.test.js [seeds=30]
 const Z = require('./harness');
-const SEEDS = +process.argv[2] || 30, LIMIT = 60;
+const SEEDS = +process.argv[2] || 30, LIMIT = 80;
 let fail = 0;
 const check = (ok, msg) => { if (!ok) { fail++; if (fail < 40) console.log('FAIL', msg); } };
 const cards = Z.CARDS.filter(c => c.eng === 'smash'), E = Z.ENG.smash;

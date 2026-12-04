@@ -146,7 +146,7 @@ function settle(S, b, p, g, nx, ny, live) {
   let v0 = Math.max(clamp(+p.kick || 1300, 400, 2500), Math.sqrt(2 * g * 300 + 350 * 350));
   const s = Math.hypot(b.vx, b.vy) || 1;
   const few = live && (S.race ? S.tl[b.team] <= Math.max(6, S.tt[b.team] * .05) : S.left <= Math.max(12, S.total * .05));
-  const w = live ? Math.max(few ? .7 : 0, clamp((b.st - 1) / 2.5, 0, 1)) : 0;
+  const w = 0; // no steering toward cells: the wrecker follows pure physics (user request)
   const q = w > 0 ? nearest(S, b) : null;
   if (q) v0 = Math.max(v0, Math.sqrt(2 * g * Math.max(0, CY - q.y + b.r) + 500 * 500)); // enough energy to reach the target
   const need = clamp(Math.sqrt(Math.max(300 * 300, v0 * v0 + 2 * g * (b.y - CY))), 300, MAXV);
@@ -158,6 +158,9 @@ function settle(S, b, p, g, nx, ny, live) {
       if (a[0] * nx + a[1] * ny > .12) { dx = dx * (1 - w) + a[0] * w; dy = dy * (1 - w) + a[1] * w; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; }
     }
   }
+  // rough wall: a small random spread of the bounce angle breaks periodic orbits (no aiming at cells)
+  const j = rr(-.32, .32), cj = Math.cos(j), sj = Math.sin(j), jx = dx * cj - dy * sj, jy = dx * sj + dy * cj;
+  if (jx * nx + jy * ny > .15) { dx = jx; dy = jy; }
   b.vx = dx * s2; b.vy = dy * s2;
 }
 // unit launch direction from (x,y) to hit (tx,ty) with speed s under gravity g (y down); low arc, else straight line
@@ -305,7 +308,7 @@ const E = {
       if (live) {
         b.st += h;
         // invisible fallback for a really stuck wrecker: grow slowly (smooth, a few px per second)
-        if (!S.race && b.st > 5 && b.r < S.maxR) b.r = Math.min(S.maxR, b.r + 6 * h);
+        { const cap = S.race ? 90 : Math.max(S.maxR, 240); if (b.st > 2 && b.r < cap) b.r = Math.min(cap, b.r + 30 * h); }
       }
     }
     if (S.balls.length > 1) wreckerCollide(S);
