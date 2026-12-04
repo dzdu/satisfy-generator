@@ -56,13 +56,15 @@ function collideGrid(B, e) {
 }
 
 const E = {
+  interp: true, // core draws balls between physics steps (smooth motion)
   params: [
     R_('arcs', 'Полуколец', 2, 8, 1), R_('spin', 'Скорость вращения полуколец', 0, 2, .05),
     S_('spinMode', 'Как двигаются полукольца', [['alt', 'Крутятся навстречу'], ['same', 'Крутятся в одну сторону'], ['swing', 'Качаются']]),
     R_('hole', 'Отверстие в полукольце, °', 0, 60, 1),
     R_('coins', 'Монеток-множителей', 1, 14, 1), R_('vMin', 'Множитель от', 2, 10, 1), R_('vMax', 'Множитель до', 2, 10, 1),
     S_('coinMove', 'Монетки', [['fixed', 'Стоят на месте'], ['slide', 'Скользят по дуге']]), R_('coinR', 'Размер монеток', 24, 56, 1),
-    R_('start', 'Шариков в начале', 1, 20, 1), R_('release', 'Интервал выпуска, с', .05, 1, .05),
+    S_('side', 'Откуда выстрел', [['left', 'Слева'], ['right', 'Справа'], ['random', 'Случайно']]), R_('shot', 'Сила выстрела', 600, 2000, 10),
+    R_('fan', 'Скорость вылета из монетки', 300, 1400, 10),
     R_('grav', 'Скорость падения', 300, 2500, 10), R_('ballR', 'Размер шарика', 6, 20, 1), R_('bounce', 'Упругость', .05, .95, .01), R_('kick', 'Минимальная скорость отскока', 0, 1400, 10),
     R_('maxBalls', 'Максимум шариков', 20, 800, 10), C_('collide', 'Шарики сталкиваются'),
     S_('ballCol', 'Цвет шариков', [['red', 'Красные'], ['white', 'Белые'], ['gold', 'Золотые'], ['mint', 'Мятные'], ['gen', 'По поколению (палитра)']]),
@@ -72,7 +74,7 @@ const E = {
     const n = clamp(p.arcs | 0, 2, 8), Rmax = 430, R0 = n > 5 ? 56 : 66, sp = (Rmax - R0) / (n - 1), th = 6;
     const cr = Math.max(14, Math.min(p.coinR, sp / 2 - 2));
     const r = Math.max(5, Math.min(p.ballR, (sp - th - cr) / 2 - 3, (sp - th) / 2 - 4));
-    S.br = r; S.cr = cr; S.th = th; S.log = []; S.fx = []; S.pend = 0; S.capped = false; S.capT = 0; S.flash = 0; S.endT = 0; S.rel = 0;
+    S.br = r; S.cr = cr; S.th = th; S.log = []; S.fx = []; S.pend = 0; S.capped = false; S.capT = 0; S.flash = 0; S.endT = 0;
     const ph0 = rr(0, TAU);
     S.arcs = [];
     for (let i = 0; i < n; i++) {
@@ -87,13 +89,14 @@ const E = {
     S.coins = [];
     const vMin = Math.min(p.vMin, p.vMax), vMax = Math.max(p.vMin, p.vMax), ok = S.arcs.filter(a => a.R >= cr * 2.3);
     for (let tries = 0; S.coins.length < Math.min(14, p.coins | 0) && tries < 2000 && ok.length; tries++) {
-      const a = ok[(rnd() * ok.length) | 0], m = (cr + 6) / a.R, up = S.arcs[a.i - 1];
+      // the first coin sits at the bottom between the outer ring and the arena wall: every ball that leaves the rings rolls into it
+      const first = !S.coins.length && tries < 200, a = first ? S.arcs[n - 1] : ok[(rnd() * ok.length) | 0], m = (cr + 6) / a.R, up = S.arcs[a.i - 1];
       // static rings: prefer spots right under the hole of the ring above, where falling balls land
-      let la = up && up.hw && !p.spin && tries < 600 && rnd() < .7 ? up.hc + rr(-.15, .15) : rr(m + .05, Math.PI - m - .05);
+      let la = first ? Math.PI / 2 + rr(-.3, .3) : up && up.hw && !p.spin && tries < 600 && rnd() < .7 ? up.hc + rr(-.15, .15) : rr(m + .05, Math.PI - m - .05);
       if (la < m + .05 || la > Math.PI - m - .05) continue;
       if (a.hw && Math.abs(la - a.hc) < a.hw + m + .05) continue;
       const pos = c => [Math.cos(c.la + c.a.rot) * c.a.R, Math.sin(c.la + c.a.rot) * c.a.R];
-      const c = { id: S.coins.length, a, la, la0: la, v: vMin + ((rnd() * (vMax - vMin + 1)) | 0), f: 0, A: p.coinMove === 'slide' ? Math.min(.6, la - m, Math.PI - m - la) : 0, sw: rr(.7, 1.3) * (rnd() < .5 ? -1 : 1), sph: rr(0, TAU) };
+      const c = { id: S.coins.length, a, la, la0: la, ro: first ? Math.max(0, AR - a.R - cr - 2) : 0, v: vMin + ((rnd() * (vMax - vMin + 1)) | 0), f: 0, A: p.coinMove === 'slide' && !first ? Math.min(.6, la - m, Math.PI - m - la) : 0, sw: rr(.7, 1.3) * (rnd() < .5 ? -1 : 1), sph: rr(0, TAU) };
       const [x, y] = pos(c);
       // no two coins may ever touch (coins on neighbouring arcs keep a different angle)
       if (S.coins.some(o => { const [ox, oy] = pos(o); const da = Math.abs(o.la - la), gap = o.A + c.A; return Math.hypot(ox - x, oy - y) < 2 * cr + 8 || (o.a === a && da < (2 * cr + 8) / a.R + gap) || (Math.abs(o.a.i - a.i) === 1 && da < (2 * cr + 2 * r + 12) / Math.min(a.R, o.a.R) + gap); })) continue;
@@ -103,18 +106,22 @@ const E = {
     S.ng = Math.max(1, S.coins.length);
     S.capLim = Math.floor(.45 * Math.PI * AR * AR / (2 * Math.sqrt(3) * r * r));
     S.cap = Math.max(1, Math.min(p.maxBalls | 0, S.capLim));
-    const n0 = clamp(p.start | 0, 1, 20);
-    for (let i = 0; i < n0; i++) this.queue(S, p, this.mk(S, p, r, 0, 0));
-    S.cap = Math.max(S.cap, S.balls.length);
+    // launcher on the left or right rim, a bit above the centre; the run starts with exactly one ball shot from it
+    const dir = p.side === 'right' ? 1 : p.side === 'left' ? -1 : (rnd() < .5 ? -1 : 1), la = dir > 0 ? -.42 : Math.PI + .42;
+    S.lch = { dir, x: CX + Math.cos(la) * RA, y: CY + Math.sin(la) * RA, a: dir > 0 ? Math.PI + .62 : -.62, f: 1 };
+    this.shoot(S, p, this.mk(S, p, r, 0, 0));
   },
   mk(S, p, r, gen, mask) {
     const b = { x: CX, y: CY - AR + r + 6, r, vx: 0, vy: 0, tr: [], gen, mask, lv: -1, lt: 0, plv: -1, cj: rnd() * .25, c: '' };
     this.recolor(S, p, b); S.balls.push(b); return b;
   },
   recolor(S, p, b) { b.c = p.ballCol === 'gen' ? pal(p.palette, (b.gen * .27 + b.cj) % 1) : (BALL_COL[p.ballCol] || BALL_COL.red); },
-  /* waiting balls sit hidden in the marker and drop one after another */
-  queue(S, p, b) {
-    S.rel = Math.max(S.rel, S.t) + p.release; b.wait = S.rel; b.x = CX + rr(-1.5, 1.5); b.y = CY - AR + b.r + 8; b.vx = 0; b.vy = 0;
+  /* fire a ball from the side launcher on a clear arc into the rings */
+  shoot(S, p, b) {
+    const L = S.lch, a = L.a + (S.redrop ? rr(-.22, .22) : rr(-.05, .05)), sp = p.shot * Math.sqrt(p.grav / 1100) * (S.redrop ? rr(.8, 1.05) : rr(.97, 1.03)) /* same arc shape at any gravity */, ux = CX - L.x, uy = CY - L.y, ul = Math.hypot(ux, uy);
+    b.x = L.x + ux / ul * (b.r + 12); b.y = L.y + uy / ul * (b.r + 12); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp;
+    b.lv = -1; b.plv = -1; b.lt = 0; b.tr.length = 0; b.shot = .5; L.f = 1; S.sfx(9, .25);
+    if (S.parts.length < 1500) burst(S, b.x, b.y, 10, '#ffffff', 420, 7, .45);
   },
   swing(S, p, t) {
     for (const a of S.arcs) {
@@ -124,9 +131,9 @@ const E = {
   },
   coinPos(S, p, c) {
     const la = c.A ? c.la0 + c.A * Math.sin(S.t * c.sw * 1.3 + c.sph) : c.la0, ang = la + c.a.rot; c.la = la;
-    c.x = CX + Math.cos(ang) * c.a.R; c.y = CY + Math.sin(ang) * c.a.R;
+    const rad = c.a.R + c.ro; c.x = CX + Math.cos(ang) * rad; c.y = CY + Math.sin(ang) * rad;
     const lw = c.A ? c.A * c.sw * 1.3 * Math.cos(S.t * c.sw * 1.3 + c.sph) : 0, om = c.a.w + lw;
-    c.vx = -om * c.a.R * Math.sin(ang); c.vy = om * c.a.R * Math.cos(ang);
+    c.vx = -om * rad * Math.sin(ang); c.vy = om * rad * Math.cos(ang);
   },
   region(S, d) { let lv = 0; while (lv < S.arcs.length && d > S.arcs[lv].R) lv++; return lv; },
   /* solid part of a ring: its lower half (local angles 0..π) minus the hole; x widens the hole for a ball stuck too long */
@@ -149,10 +156,8 @@ const E = {
     const A = S.arcs, na = A.length, e = p.bounce, vf = Math.min(1600, 200 * S.br), act = S.act || (S.act = []), born = [];
     act.length = 0;
     for (const b of S.balls) {
-      if (b.wait > S.t) continue;
-      if (b.wait) { b.wait = 0; b.vx = rr(-30, 30); }
       act.push(b);
-      b.vy += p.grav * h; capSpeed(b, vf); b.x += b.vx * h; b.y += b.vy * h;
+      b.vy += p.grav * h; if (b.shot > 0) b.shot -= h; capSpeed(b, b.shot > 0 ? Math.max(vf, 2000) : vf); b.x += b.vx * h; b.y += b.vy * h;
       let dx = b.x - CX, dy = b.y - CY, d = Math.hypot(dx, dy) || 1e-6, hv = 0;
       if (b.lv < 0) b.lv = this.region(S, d);
       if (b.lv !== b.plv) { b.plv = b.lv; b.lt = 0; } else b.lt += h;
@@ -181,18 +186,21 @@ const E = {
         const bit = 2 ** c.id;
         if (!(Math.floor(b.mask / bit) % 2)) {
           b.mask += bit; b.gen++; this.recolor(S, p, b);
-          const k = this.fire(S, p, c, b);
-          for (let j = 0; j < k; j++) born.push([b, j, k, nx, ny]);
+          born.push([b, c, this.fire(S, p, c, b), nx, ny]);
         }
       }
       if (hv > 150 && p.kick > 0) Z.kick(b, p.kick);
       if (hv > 260) S.sfx(2 + (b.lv % 8), clamp(hv / 15000, .02, .08));
     }
-    // clones pop out of the coin on the ball's side, fanned around the bounce direction
-    for (const [b, j, k, nx, ny] of born) {
-      const q = this.mk(S, p, b.r, b.gen, b.mask), fan = (k > 1 ? j / (k - 1) - .5 : 0) * 1.8, an = Math.atan2(ny, nx) + fan, sp = Math.max(260, Math.hypot(b.vx, b.vy));
-      q.x = b.x + rr(-1, 1); q.y = b.y + rr(-1, 1); q.vx = Math.cos(an) * sp * rr(.75, 1); q.vy = Math.sin(an) * sp * rr(.75, 1);
-      q.lv = b.lv; q.plv = b.lv; q.wait = 0; act.push(q);
+    // the coin fires the ball back out as N balls (itself + N-1 new ones) in a fan centred on the hit side
+    for (const [b, c, k, nx, ny] of born) {
+      const N = k + 1, span = Math.min(TAU * (N - 1) / N, .5 * (N - 1) + .3), a0 = Math.atan2(ny, nx), dist = S.cr + b.r + 3;
+      for (let j = 0; j < N; j++) {
+        const q = j ? this.mk(S, p, b.r, b.gen, b.mask) : b, an = a0 + (N > 1 ? (j / (N - 1) - .5) * span : 0) + rr(-.04, .04), sp = p.fan * rr(.92, 1.08);
+        q.x = c.x + Math.cos(an) * dist; q.y = c.y + Math.sin(an) * dist; q.vx = c.vx + Math.cos(an) * sp; q.vy = c.vy + Math.sin(an) * sp;
+        q.lv = this.region(S, Math.hypot(q.x - CX, q.y - CY)); q.plv = q.lv; q.lt = 0; q.tr.length = 0; q.shot = .25;
+        if (j) act.push(q);
+      }
     }
     S.pend = 0;
     if (p.collide) collideGrid(act, e * .6);
@@ -214,18 +222,19 @@ const E = {
     S.flash = Math.max(0, S.flash - h * 1.2);
     if (S.capped) S.capT += h;
     if (S.log.length !== S.nlog) { S.nlog = S.log.length; S.lastHit = S.t; }
-    // nothing hit for a while: the ball idling longest in the outer ring area drops again from the marker (a few times per run)
-    if (!S.capped && (S.redrop || 0) < 4 && S.t - Math.max(S.lastHit || 0, S.lastDrop || 0) > 4 && !S.balls.some(b => b.wait > S.t)) {
+    // nothing hit for a while: the ball idling longest in the outer area is shot again from the launcher (a few times per run)
+    if (!S.capped && S.t < 22 && (S.redrop || 0) < 14 && S.t - Math.max(S.lastHit || 0, S.lastDrop || 0) > 1.8) {
       let best = null; for (const b of S.balls) if (b.lv >= na && (!best || b.lt > best.lt)) best = b;
       if (best) {
         if (S.parts.length < 1500) burst(S, best.x, best.y, 8, '#ffffff', 300, 7, .5);
-        S.redrop = (S.redrop || 0) + 1; S.lastDrop = S.t; this.queue(S, p, best); best.lv = -1; best.plv = -1; best.lt = 0; best.tr.length = 0;
+        S.redrop = (S.redrop || 0) + 1; S.lastDrop = S.t; this.shoot(S, p, best);
       }
     }
-    const idle = S.t - Math.max(S.lastHit || 0, S.lastDrop || 0) > clamp(6 - (S.t - 20) / 4, 1.5, 6) && (S.t > 40 || !S.balls.some(b => b.lv < na)) && !S.balls.some(b => b.wait > S.t);
-    if (S.capT > 4 || idle) S.endT += h; else S.endT = 0;
+    const idle = S.t - Math.max(S.lastHit || 0, S.lastDrop || 0) > clamp(4 - (S.t - 12) / 4, 1.2, 4) && ((S.redrop || 0) >= 14 || S.t > 26) && (S.t > 26 || !S.balls.some(b => b.lv < na));
+    S.lch.f = Math.max(0, S.lch.f - h * 2);
+    if (S.capT > 3 || idle || S.t > 32) S.endT += h; else S.endT = 0;
   },
-  done: S => S.endT > 2.5 || S.t > 75,
+  done: S => S.endT > 2.5 || S.t > 40,
   count: S => `Шариков: ${S.balls.length}`,
   draw(c, S, p) {
     const g = p.glow;
@@ -233,8 +242,17 @@ const E = {
     // arena
     if (g) { c.globalAlpha = .18; c.strokeStyle = NEON; c.lineWidth = 18; c.beginPath(); c.arc(CX, CY, RA, 0, TAU); c.stroke(); c.globalAlpha = 1; }
     c.strokeStyle = NEON; c.lineWidth = 6; c.beginPath(); c.arc(CX, CY, RA, 0, TAU); c.stroke();
-    // spawn marker
-    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(CX - 20, CY - RA + 3); c.lineTo(CX + 20, CY - RA + 3); c.lineTo(CX, CY - RA + 24); c.closePath(); c.fill();
+    // side launcher: a short barrel on the rim aimed along the shot, with a chevron and a muzzle flash
+    const L = S.lch;
+    c.save(); c.translate(L.x, L.y); c.rotate(L.a);
+    const kb = -L.f * 10; // recoil
+    if (g) { c.globalAlpha = .2; c.fillStyle = NEON; c.beginPath(); c.roundRect ? c.roundRect(kb - 46, -34, 128, 68, 26) : c.rect(kb - 46, -34, 128, 68); c.fill(); c.globalAlpha = 1; }
+    c.fillStyle = '#0b1418'; c.strokeStyle = NEON; c.lineWidth = 6;
+    c.beginPath(); c.roundRect ? c.roundRect(kb - 36, -25, 108, 50, 18) : c.rect(kb - 36, -25, 108, 50); c.fill(); c.stroke();
+    c.fillStyle = '#fff';
+    for (const o of [0, 24]) { c.beginPath(); c.moveTo(kb + o - 6, -14); c.lineTo(kb + o + 12, 0); c.lineTo(kb + o - 6, 14); c.lineTo(kb + o, 0); c.closePath(); c.fill(); }
+    if (L.f > 0) { c.globalAlpha = L.f * .7; c.beginPath(); c.arc(84, 0, 12 + L.f * 26, 0, TAU); c.fill(); c.globalAlpha = 1; }
+    c.restore();
     // rings: lower half minus the hole
     for (const a of S.arcs) {
       const segs = a.hw ? [[0, a.hc - a.hw], [a.hc + a.hw, Math.PI]] : [[0, Math.PI]];
@@ -245,7 +263,6 @@ const E = {
       }
     }
     for (const b of S.balls) {
-      if (b.wait > S.t) continue;
       trail(c, b); c.fillStyle = b.c; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill();
     }
     drawParts(c, S);
@@ -269,30 +286,30 @@ const E = {
     const o = { ...card.def };
     o.arcs = rg(3, 7, 1); o.spinMode = pick(['alt', 'alt', 'same', 'swing']); o.spin = rg(.2, 1, .05);
     o.hole = R() < .35 ? rg(14, 36, 1) : 0; if (R() < .15) { o.spin = 0; o.hole = rg(16, 34, 1); }
-    o.coins = rg(4, 9, 1); o.vMin = rg(2, 4, 1); o.vMax = rg(Math.max(4, o.vMin), R() < .3 ? 10 : 7, 1);
-    o.coinMove = R() < .4 ? 'slide' : 'fixed'; o.coinR = rg(34, 50, 1);
-    o.start = rg(1, 6, 1); o.release = rg(.2, .6, .05); o.grav = rg(700, 1600, 10); o.ballR = rg(9, 15, 1);
-    o.bounce = rg(.2, .55, .01); o.maxBalls = rg(150, 350, 10); o.collide = R() < .85;
+    o.coins = rg(5, 9, 1); o.vMin = rg(3, 5, 1); o.vMax = rg(Math.max(5, o.vMin), R() < .3 ? 10 : 8, 1);
+    o.coinMove = R() < .4 ? 'slide' : 'fixed'; o.coinR = rg(40, 56, 1); o.arcs = Math.min(o.arcs, 6);
+    o.side = pick(['left', 'right', 'random']); o.shot = rg(1000, 1500, 10); o.fan = rg(600, 1000, 10); o.grav = rg(700, 1600, 10); o.ballR = rg(9, 15, 1);
+    o.bounce = rg(.2, .55, .01); o.maxBalls = rg(120, 260, 10); o.collide = R() < .85;
     o.ballCol = pick(['red', 'red', 'white', 'gold', 'mint', 'gen', 'gen']); o.palette = pick(palOpts)[0];
     o.glow = R() < .5; o.trail = pick(['0', '0', '10', '36']);
     return o;
   },
 };
 
-const base = { arcs: 6, spin: 0, spinMode: 'alt', hole: 22, coins: 6, vMin: 3, vMax: 7, coinMove: 'fixed', coinR: 44, start: 1, release: .3,
+const base = { arcs: 5, spin: 0, spinMode: 'alt', hole: 22, coins: 6, vMin: 3, vMax: 7, coinMove: 'fixed', coinR: 50, side: 'left', shot: 1250, fan: 800,
   grav: 1100, ballR: 14, bounce: .6, kick: 650, maxBalls: 220, collide: true, ballCol: 'red', palette: 'rainbow', glow: true, trail: '0' };
 Z.register('multipliers', E, [
   { id: 'multipliers', title: 'Сколько шариков будет в конце?', name: 'Множители',
-    desc: 'Шарик падает из метки в полукольца, скачет между ними и задевает монетки x3…x7 — каждая превращает его в несколько шариков.',
+    desc: 'Один шарик выстреливает сбоку, попадает в монетку x3…x7 — и монетка выстреливает столько же шариков, они бьют следующие монетки.',
     def: { ...base } },
   { id: 'multipliersslide', title: 'Монетки ездят — успеешь посчитать?', name: 'Скользящие монетки',
-    desc: 'Монетки-множители катаются туда-сюда по дугам, белые шарики ловят их в полёте.',
-    def: { ...base, arcs: 5, hole: 26, coins: 7, vMin: 3, vMax: 5, coinMove: 'slide', start: 3, ballCol: 'white' } },
+    desc: 'Выстрел справа, монетки-множители катаются туда-сюда по дугам и отстреливают белые шарики веером.',
+    def: { ...base, arcs: 5, hole: 26, coins: 7, vMin: 4, vMax: 7, maxBalls: 180, coinMove: 'slide', side: 'right', ballCol: 'white' } },
   { id: 'multipliersspin', title: 'Вихрь множителей', name: 'Вихрь множителей',
     desc: 'Полукольца крутятся навстречу друг другу, монетки x2–x4 едут вместе с ними, шарики меняют цвет с каждым множителем.',
-    def: { ...base, arcs: 6, spin: .45, hole: 0, coins: 8, vMin: 2, vMax: 5, coinR: 36, ballR: 11, start: 3, ballCol: 'gen', palette: 'rainbow', maxBalls: 240 } },
+    def: { ...base, arcs: 6, spin: .45, hole: 0, coins: 8, vMin: 3, vMax: 5, coinR: 40, ballR: 11, side: 'random', ballCol: 'gen', palette: 'rainbow', maxBalls: 200 } },
   { id: 'multipliersbig', title: 'x10 — сколько выдержит круг?', name: 'Крупные множители',
-    desc: 'Мало монеток, но жирные: x6…x10. Полукольца качаются, шарики сыплются цепочкой.',
-    def: { ...base, arcs: 4, spinMode: 'swing', spin: .7, hole: 0, coins: 3, vMin: 6, vMax: 10, coinR: 50, start: 6, release: .15, ballCol: 'gold', maxBalls: 320, ballR: 12 } },
+    desc: 'Мало монеток, но жирные: x6…x10 — одна монетка выстреливает сразу десяток шариков. Полукольца качаются.',
+    def: { ...base, arcs: 4, spinMode: 'swing', spin: .7, hole: 0, coins: 5, vMin: 5, vMax: 10, coinR: 54, side: 'right', ballCol: 'gold', maxBalls: 320, ballR: 12 } },
 ]);
 })(globalThis.Z);

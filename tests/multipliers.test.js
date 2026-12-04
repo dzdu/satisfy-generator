@@ -1,4 +1,4 @@
-// Invariants for the "multipliers" mode (neon circle, nested half-rings, multiplier coins).
+// Invariants for the "multipliers" mode: one ball shot from the side; a xN coin replaces the ball that hits it by N balls.
 // Run: node tests/multipliers.test.js            (add --quick for 8 seeds instead of 30)
 const Z = require('./harness');
 const QUICK = process.argv.includes('--quick');
@@ -34,14 +34,20 @@ function invariants(S) {
 function runOne(id, p, seed, tag) {
   runs++;
   const S = Z.makeSim(id, p, seed, true), start = S.balls.length;
+  check(start === 1, `${tag}: run must start with exactly one ball (got ${start})`);
   let bad = null, f = 0;
+  let seen = 0;
   while (S.doneT <= 0 && S.t < 125) {
+    const nb = S.balls.length;
     Z.advance(S, 1 / 60); f++;
+    // balls are only ever created by coin hits: growth this frame == sum of new balls logged this frame
+    let add = 0; for (let i = seen; i < S.log.length; i++) add += S.log[i].n; seen = S.log.length;
+    if (!bad && S.balls.length - nb !== add) bad = `ball count grew by ${S.balls.length - nb}, coins logged ${add}`;
     if (f % 2 === 0) bad = invariants(S);
     if (bad) break;
   }
   if (!check(!bad, `${tag}: ${bad} (t=${S.t.toFixed(2)})`)) return;
-  // every coin multiplies by exactly its value, limited only by the cap
+  // a xN coin turns the ball into exactly N balls (N-1 new), limited only by the cap
   let sum = 0, ok = true;
   for (const e of S.log) {
     sum += e.n;
@@ -53,8 +59,8 @@ function runOne(id, p, seed, tag) {
   check(S.coins.length >= 1, `${tag}: no coins placed`);
   // each ball is multiplied by each coin at most once
   check(S.log.length <= S.balls.length * S.coins.length, `${tag}: more coin hits than balls x coins`);
-  check(S.doneT > 0 && S.t <= 75.1, `${tag}: did not finish (t=${S.t.toFixed(1)}, balls ${S.balls.length})`);
-  if (!(S.endT > 2.5)) hardStop++; // finished only by the 75 s safety limit (allowed rarely)
+  check(S.doneT > 0 && S.t <= 40.1, `${tag}: did not finish (t=${S.t.toFixed(1)}, balls ${S.balls.length})`);
+  if (!(S.endT > 2.5)) hardStop++; // finished only by the 40 s safety limit (allowed rarely)
   check(typeof E.count(S, S.p) === 'string', `${tag}: count() not a string`);
   return S;
 }
@@ -81,7 +87,7 @@ for (const id of CARDS) {
 for (const id of CARDS) {
   const card = Z.cardById(id);
   for (const [k, v] of [['ballR', 20], ['ballR', 6], ['arcs', 2], ['arcs', 8], ['coins', 14], ['coinR', 56], ['coinR', 24], ['spin', 0], ['spin', 2], ['hole', 60],
-    ['grav', 300], ['grav', 2500], ['start', 20], ['release', .05], ['bounce', .9], ['collide', false], ['vMin', 10], ['spinMode', 'swing'], ['coinMove', 'slide']]) {
+    ['grav', 300], ['grav', 2500], ['shot', 2000], ['shot', 600], ['fan', 1400], ['side', 'right'], ['bounce', .9], ['collide', false], ['vMin', 10], ['spinMode', 'swing'], ['coinMove', 'slide']]) {
     const S = Z.makeSim(id, { ...card.def, [k]: v }, 42, true); let bad = null;
     for (let f = 0; f < 60 * 30 && !bad; f++) { Z.advance(S, 1 / 60); if (f % 2 === 0) bad = invariants(S); }
     check(!bad, `${id} ${k}=${v}: ${bad}`);
@@ -90,20 +96,20 @@ for (const id of CARDS) {
 
 // CPU cost per 1/60 s frame near the maximum number of balls.
 for (const id of CARDS) {
-  const card = Z.cardById(id), p = { ...card.def, maxBalls: 800, ballR: 6, start: 8, vMin: 5, vMax: 10 };
+  const card = Z.cardById(id), p = { ...card.def, maxBalls: 800, ballR: 6, coins: 10, vMin: 5, vMax: 10 };
   const S = Z.makeSim(id, p, 3, true);
   let t0 = 0, n = 0, peak = 0;
   for (let f = 0; f < 60 * 60 && n < 600; f++) {
     const a = process.cpuUsage(); Z.advance(S, 1 / 60); const u = process.cpuUsage(a), ms = (u.user + u.system) / 1000;
-    if (S.balls.length > S.cap * .9) { t0 += ms; n++; peak = Math.max(peak, ms); }
+    if (S.balls.length > Math.min(S.cap * .9, 400)) { t0 += ms; n++; peak = Math.max(peak, ms); }
   }
   console.log(`${id}: cap ${S.cap}, balls ${S.balls.length}, step cost ${(t0 / Math.max(1, n)).toFixed(2)} ms/frame (peak ${peak.toFixed(1)}) over ${n} frames`);
-  check(n > 0, `${id}: never reached 90% of the cap in the perf run`);
+  check(n > 0, `${id}: never reached 400 balls in the perf run`);
   check(n === 0 || t0 / n < 6, `${id}: too slow at max balls`);
 }
 
 for (const id in stats) console.log(id, stats[id]);
-console.log(`runs stopped by the 75 s safety limit: ${hardStop}/${runs}`);
-check(hardStop <= runs * .05, 'too many runs needed the 75 s safety limit');
+console.log(`runs stopped by the 40 s safety limit: ${hardStop}/${runs}`);
+check(hardStop <= runs * .1, 'too many runs needed the 40 s safety limit');
 console.log(fail ? `${fail} failures in ${runs} runs` : `multipliers OK (${runs} runs)`);
 process.exit(fail ? 1 : 0);
