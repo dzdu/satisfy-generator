@@ -191,11 +191,12 @@ function wreckerCollide(S) {
 
 /* ---------- engine ---------- */
 const E = {
+  interp: true,
   params: [
     R_('cell', 'Размер шариков поля', 7, 30, 1), S_('shape', 'Форма поля', SHAPES), S_('pattern', 'Раскраска поля', PATTERNS),
     R_('bands', 'Полос / колец / цветов', 2, 16, 1), S_('palette', 'Палитра', palOpts),
     R_('wreckers', 'Разрушителей', 1, 6, 1), R_('wR', 'Размер разрушителя', 10, 80, 1),
-    S_('mode', 'Разрушитель', [['bounce', 'Отскакивает от шариков'], ['through', 'Пробивает насквозь']]),
+    S_('mode', 'Разрушитель', [['through', 'Пролетает насквозь'], ['bounce', 'Отскакивает от шариков']]),
     S_('evolve', 'С каждым ударом', [['none', 'Не меняется'], ['grow', 'Растёт'], ['split', 'Делится на части']]),
     C_('race', 'Цветная гонка: каждый бьёт только свой цвет'),
     R_('chain', 'Цепная реакция (соседи того же цвета)', 0, .6, .05), S_('popfx', 'Разбитые шарики', FX),
@@ -275,7 +276,7 @@ const E = {
       // race endgame: a wrecker stuck behind other colours flies over them (never breaks them) to reach its own
       const m = b.r + c, ghost = !!b.gh; let fo = 0;
       near(S, b.x, b.y, m, q => {
-        if (S.race && q.g !== b.team) { fo++; if (!ghost) { fn++; fx += q.x; fy += q.y; } return; }
+        if (S.race && q.g !== b.team) { fo++; return; }
         on++; ox += q.x; oy += q.y; pop(S, p, q, b);
       });
       let nx = 0, ny = 0, push = 0;
@@ -416,7 +417,7 @@ function candidate(card, rng) {
     cell: Math.round(8 + Math.pow(rng(), 1.4) * 13), shape: pk(SHAPES), pattern: pk(PATTERNS), bands: 3 + Math.floor(rng() * 8),
     palette: pick(Object.keys(PAL).filter(k => k !== 'mono')),
     wreckers: rng() < .6 ? 1 : 2 + Math.floor(rng() * 3), wR: 20 + Math.floor(rng() * 26),
-    mode: rng() < .75 ? 'bounce' : 'through', evolve: rng() < .5 ? 'none' : rng() < .5 ? 'grow' : 'split', race: false,
+    mode: 'through', evolve: rng() < .5 ? 'none' : rng() < .5 ? 'grow' : 'split', race: false,
     chain: rng() < .3 ? Math.round((.25 + rng() * .25) * 20) / 20 : 0, popfx: pk(FX),
     grav: 10 * Math.round(60 + rng() * 100), power: 10 * Math.round(3 + rng() * 12), kick: 10 * Math.round(100 + rng() * 60), trail: pick(['0', '10', '10', '36']),
   };
@@ -450,18 +451,18 @@ function teamBar(c, S) {
 
 Z.register('smash', E, [
   { id: 'smash', title: 'Разобьёт всё поле?', name: 'Разбивашка', desc: 'Тяжёлый шар крушит поле из сотен цветных шариков.',
-    def: { cell: 15, shape: 'circle', pattern: 'stripes', bands: 7, palette: 'rainbow', wreckers: 1, wR: 32, mode: 'bounce', evolve: 'none', race: false, chain: 0, popfx: 'shatter', grav: 1100, kick: 1300, power: 90, trail: '10' } },
+    def: { cell: 15, shape: 'circle', pattern: 'stripes', bands: 7, palette: 'rainbow', wreckers: 1, wR: 32, mode: 'through', evolve: 'none', race: false, chain: 0, popfx: 'shatter', grav: 1100, kick: 1300, power: 90, trail: '10' } },
   { id: 'smashspiral', title: 'Спиральное поле', name: 'Спиральное поле', desc: 'Радужная спираль в бублике: шар делится при ударах, осколки падают вниз.',
     lock: { pattern: 'spiral' },
-    def: { cell: 10, shape: 'ring', pattern: 'spiral', bands: 8, palette: 'rainbow', wreckers: 1, wR: 30, mode: 'bounce', evolve: 'split', race: false, chain: 0, popfx: 'fall', grav: 900, kick: 1300, power: 40, trail: '10' } },
+    def: { cell: 10, shape: 'ring', pattern: 'spiral', bands: 8, palette: 'rainbow', wreckers: 1, wR: 30, mode: 'through', evolve: 'split', race: false, chain: 0, popfx: 'fall', grav: 900, kick: 1300, power: 40, trail: '10' } },
   { id: 'smashrace', title: 'Какой цвет победит?', name: 'Цветная гонка', desc: 'Каждый шар бьёт только свой цвет. Кто первым расчистит свою часть?',
     lock: { race: true },
-    def: { cell: 12, shape: 'circle', pattern: 'sectors', bands: 4, palette: 'rainbow', wreckers: 4, wR: 30, mode: 'bounce', evolve: 'none', race: true, chain: 0, popfx: 'shatter', grav: 700, kick: 1350, power: 100, trail: '10' } },
+    def: { cell: 12, shape: 'circle', pattern: 'sectors', bands: 4, palette: 'rainbow', wreckers: 4, wR: 30, mode: 'through', evolve: 'none', race: true, chain: 0, popfx: 'shatter', grav: 700, kick: 1350, power: 100, trail: '10' } },
   { id: 'smashheart', title: 'Разобьёт сердце?', name: 'Сердце', desc: 'Поле-сердце из колец: шар растёт с каждым ударом, осколки копятся внизу.',
     lock: { shape: 'heart', evolve: 'grow' },
-    def: { cell: 10, shape: 'heart', pattern: 'rings', bands: 6, palette: 'candy', wreckers: 1, wR: 22, mode: 'bounce', evolve: 'grow', race: false, chain: 0, popfx: 'pile', grav: 1100, kick: 1300, power: 90, trail: '10' } },
+    def: { cell: 10, shape: 'heart', pattern: 'rings', bands: 6, palette: 'candy', wreckers: 1, wR: 22, mode: 'through', evolve: 'grow', race: false, chain: 0, popfx: 'pile', grav: 1100, kick: 1300, power: 90, trail: '10' } },
   { id: 'smashchain', title: 'Цепная реакция', name: 'Цепная реакция', desc: 'Соседи того же цвета лопаются цепочкой — целые пятна исчезают разом.',
     lock: { chain: true },
-    def: { cell: 9, shape: 'hex', pattern: 'waves', bands: 7, palette: 'rainbow', wreckers: 1, wR: 30, mode: 'bounce', evolve: 'none', race: false, chain: .42, popfx: 'vanish', grav: 1000, kick: 1300, power: 90, trail: '10' } },
+    def: { cell: 9, shape: 'hex', pattern: 'waves', bands: 7, palette: 'rainbow', wreckers: 1, wR: 30, mode: 'through', evolve: 'none', race: false, chain: .42, popfx: 'vanish', grav: 1000, kick: 1300, power: 90, trail: '10' } },
 ]);
 })(globalThis.Z);

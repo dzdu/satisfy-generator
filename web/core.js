@@ -153,7 +153,11 @@ function makeSim(id, p, seed, mute) {
 function advance(S, dt) {
   const prev = cur; cur = S.rng;
   S.acc += dt; let n = 0;
-  while (S.acc >= HSTEP && n < 40) { S.eng.step(S, S.p, HSTEP); S.acc -= HSTEP; S.t += HSTEP; n++; }
+  const ip = S.eng.interp;
+  while (S.acc >= HSTEP && n < 40) {
+    if (ip) for (const b of S.balls) { b.px = b.x; b.py = b.y; }
+    S.eng.step(S, S.p, HSTEP); S.acc -= HSTEP; S.t += HSTEP; n++;
+  }
   if (n >= 40) S.acc = 0;
   stepParts(S, dt);
   const tl = +S.p.trail || 0;
@@ -174,7 +178,13 @@ function wrapText(c, text, maxW) {
 }
 function render(c, S, G, overlay) {
   c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = (BG[G.bg] || BG.dark)(c); c.fillRect(0, 0, W, H);
-  S.eng.draw(c, S, S.p);
+  // Engines with interp:true are drawn between the last two physics steps, so motion is smooth at any frame rate.
+  if (S.eng.interp) {
+    const k = clamp(S.acc / HSTEP, 0, 1) - 1, saved = [];
+    for (const b of S.balls) if (b.px !== undefined && Math.abs(b.x - b.px) < 60 && Math.abs(b.y - b.py) < 60) { saved.push(b, b.x, b.y); b.x += (b.x - b.px) * k; b.y += (b.y - b.py) * k; }
+    S.eng.draw(c, S, S.p);
+    for (let i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; }
+  } else S.eng.draw(c, S, S.p);
   if (!overlay) return;
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
   const title = G.title;
