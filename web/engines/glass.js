@@ -11,7 +11,7 @@ const { W, H, CX, CY, TAU, rnd, rr, clamp, arcHit, wallIn, collideAll, drawParts
 
 /* ---------- constants ---------- */
 const CELL = 4, GW = W / CELL, GH = H / CELL, BW = Math.ceil(GW / 8), BH = Math.ceil(GH / 8);
-const AR = 490, ATH = 6, COIN = 44, VMAX = 1300, CHIPV = 110, MAXT = 80;
+const AR = 490, ATH = 6, COIN = 44, VMAX = 1300, CHIPV = 110, MAXT = 35, IDLE = 1.5, COOL = .25, PACE = 24;
 const COINC = { 2: '#b9f2c6', 3: '#cbbaf4', 4: '#86ddd0', 5: '#e9e1cf', 7: '#f4a4ca', 10: '#ffc48e', 15: '#ffe07a', 20: '#ff9f8e' };
 const VALS = { low: [[2, 3], [4, 5, 7]], mid: [[2, 3, 4], [5, 7, 10]], high: [[3, 4, 5], [7, 10, 15]] };
 const NEON = [['#4fd9ea', 'Бирюзовый'], ['#b38bff', 'Фиолетовый'], ['#7dff9a', 'Салатовый'], ['#ffcf5a', 'Золотой'], ['#ff6fb5', 'Розовый']];
@@ -56,7 +56,7 @@ function reach(S, r) {
     for (let b = -cl; b <= cl; b++) for (let a = -cl; a <= cl; a++) if (a * a + b * b <= cl * cl && own[(j + b) * GW + i + a]) return false;
     return true;
   };
-  const si = Math.floor((CX - 10) / CELL), sj = Math.floor((CY - AR + r + 14) / CELL);
+  const si = Math.floor(S.launch.x / CELL), sj = Math.floor(S.launch.y / CELL);
   if (!ok(si, sj)) return R;
   R[sj * GW + si] = 1; q.push(si, sj);
   while (q.length) {
@@ -181,29 +181,65 @@ function shards(S, x, y, nx, ny, n) {
 function mk(S, p, x, y, vx, vy, mask) { return { x, y, px: x, py: y, vx, vy, r: p.ballR, c: S.ballC, mask, cd: 0, tr: [] }; }
 const room = (S, p) => Math.max(0, p.maxBalls - S.balls.length);
 function coinPos(S, cn) { const a = (S.ride ? S.arcRot[cn.k] : 0) + cn.th, R = S.arcR[cn.k]; cn.x = CX + Math.cos(a) * R; cn.y = CY + Math.sin(a) * R; }
+/* The ball that hits a xN coin is replaced by exactly N balls fired out of the coin in an upward fan
+   (fewer only when the cap leaves no room: N is capped at room + 1). */
 function multiply(S, p, b, cn) {
-  const rm = room(S, p), add = Math.min(cn.m - 1, rm);
-  S.log.push({ m: cn.m, add, room: rm, glass: cn.glass, cn, t: S.t });
-  cn.f = 1; cn.n++; S.muls++;
-  for (let i = 0; i < add; i++) {
-    const a = -Math.PI / 2 + rr(-1.2, 1.2), s = rr(300, 620);
-    S.balls.push(mk(S, p, b.x + rr(-2, 2), b.y + rr(-2, 2), Math.cos(a) * s + b.vx * .3, Math.sin(a) * s, b.mask));
+  const rm = room(S, p), out = Math.min(cn.m, rm + 1);
+  const L = { m: cn.m, out, room: rm, glass: cn.glass, cn, t: S.t, kids: [] }; S.log.push(L);
+  cn.f = 1; cn.n++; S.muls++; S.idle = 0; b.dead = true; cn.cool = COOL * Math.min(4, Math.max(.2, S.lag || 1));
+  let ox = (b.x + cn.x) / 2, oy = (b.y + cn.y) / 2; if (isGlass(S, ox, oy)) { ox = b.x; oy = b.y; }
+  const up = Math.atan2(CY - cn.y, CX - cn.x) * .25 - Math.PI / 2 * .75, fan = Math.min(2.4, .5 + out * .22);
+  for (let i = 0; i < out; i++) {
+    const a = up + (out > 1 ? (i / (out - 1) - .5) * fan : 0) + rr(-.06, .06), s = p.burst * rr(.9, 1.1);
+    let sx = ox + Math.cos(a) * 3, sy = oy + Math.sin(a) * 3; if (isGlass(S, sx, sy)) { sx = b.x; sy = b.y; }
+    const o = mk(S, p, sx, sy, Math.cos(a) * s, Math.sin(a) * s, cn.bit); S.balls.push(o); L.kids.push(o); // fresh balls: every coin but the one that fired them
   }
-  for (let i = 0; i < 10 && S.parts.length < 3000; i++) {
+  for (let i = 0; i < 12 && S.parts.length < 3000; i++) {
     const a = rnd() * TAU, s = rr(150, 480);
     S.parts.push({ x: cn.x + Math.cos(a) * COIN, y: cn.y + Math.sin(a) * COIN, vx: Math.cos(a) * s, vy: Math.sin(a) * s, c: COINC[cn.m] || '#fff', s: rr(5, 9), l: .5, m: .5 });
   }
   S.sfx(clamp(4 + cn.m, 0, 15), cn.m >= 5 ? .3 : .16);
 }
+/* Fly a test ball from the launcher (rings at their future angles, no other balls) and report the first coin it
+   would pass through, or null. Used to aim the launcher so a shot visibly reaches a multiplier. */
+function simShot(S, p, ang, sp) {
+  const L = S.launch, b = { x: L.x, y: L.y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, r: p.ballR }, h = 1 / 120, n = S.arcR.length, rot = [];
+  for (let t = 0; t < 1.8; t += h) {
+    for (let k = 0; k < n; k++) rot[k] = S.ride ? S.arcRot[k] + S.arcW[k] * t : p.sway * Math.sin((S.t + t) * (1.1 + k * .13) + S.arcPh[k]);
+    b.vy += p.grav * h; b.x += b.vx * h; b.y += b.vy * h;
+    for (let k = 0; k < n; k++) arcHit(b, CX, CY, S.arcR[k], ATH, rot[k], S.gaps, p.bounce);
+    wallIn(b, CX, CY, AR, p.bounce);
+    if (isGlass(S, b.x, b.y)) return null;
+    for (const cn of S.coins) {
+      if (cn.glass) continue;
+      const a = (S.ride ? rot[cn.k] : 0) + cn.th, x = CX + Math.cos(a) * S.arcR[cn.k], y = CY + Math.sin(a) * S.arcR[cn.k];
+      if (Math.hypot(b.x - x, b.y - y) < COIN * .8) return cn;
+    }
+  }
+  return null;
+}
+/* The launcher on the rim shoots one ball, aimed at an open coin when a test flight finds one. */
+function launch(S, p) {
+  const L = S.launch, ok = [];
+  for (let a = -1.45; a <= .25; a += .035) for (const k of [.9, 1, 1.1]) {
+    const ang = L.side > 0 ? a : Math.PI - a, cn = simShot(S, p, ang, p.shot * k); if (cn) ok.push([ang, p.shot * k, cn.m]);
+  }
+  if (S.lag < .3 && ok.length) { const top = Math.max(...ok.map(o => o[2])); ok.splice(0, ok.length, ...ok.filter(o => o[2] === top)); } // far behind: aim at the biggest open coin
+  const [ang, sp] = ok.length ? ok[(rnd() * ok.length) | 0] : [L.side > 0 ? rr(-1.2, -.3) : Math.PI - rr(-1.2, -.3), p.shot];
+  L.ang = ang; L.f = 1; S.shots++; S.idle = 0;
+  S.balls.push(mk(S, p, L.x, L.y, Math.cos(ang) * sp, Math.sin(ang) * sp, 0));
+  S.sfx(2, .3);
+}
 
 /* ---------- engine ---------- */
 const E = {
+  interp: true,
   CELL, GW, GH, AR, COIN,
   params: [
     S_('layout', 'Где стекло', [['right', 'Правая половина'], ['bottom', 'Низ'], ['ring', 'Кольцо'], ['core', 'Центр']]),
     R_('arcs', 'Полуколец', 4, 6, 1), R_('sway', 'Качание полуколец', 0, .6, .01), R_('spin', 'Вращение полуколец', 0, 1.2, .05),
     S_('vals', 'Множители', [['low', 'x2…x7'], ['mid', 'x2…x10'], ['high', 'x3…x15']]), R_('coins', 'Монет-множителей', 4, 10, 1),
-    R_('start', 'Шариков в начале', 1, 20, 1), R_('rate', 'Новых шариков в секунду', 0, 5, .5),
+    S_('side', 'Пушка', [['auto', 'Случайно'], ['left', 'Слева'], ['right', 'Справа']]), R_('shot', 'Сила выстрела', 600, 1300, 10), R_('burst', 'Скорость вылета из множителя', 300, 1100, 10),
     R_('chip', 'Размер осколка, % стекла', 1, 10, .5), R_('hard', 'Ударов на один откол', 1, 3, 1),
     R_('ballR', 'Размер шарика', 9, 18, 1), R_('grav', 'Гравитация', 700, 2200, 10), R_('bounce', 'Упругость', .1, .8, .01),
     R_('maxBalls', 'Максимум шариков', 100, 800, 10),
@@ -218,6 +254,9 @@ const E = {
     S.ride = p.spin > 0; S.arcPh = [];
     for (let k = 0; k < n; k++) { S.arcR.push(r0 + k * S.arcStep); S.arcRot.push(0); S.arcW.push(p.spin * (k % 2 ? -1 : 1) * (1 - k * .08)); S.arcPh.push(rnd() * TAU); }
     S.gaps = [{ c: -Math.PI / 2, h: Math.PI / 2 }]; // ring-local: the top half is open
+    const side = S.lay === 'right' ? 1 : p.side === 'right' ? -1 : p.side === 'left' ? 1 : (rnd() < .5 ? 1 : -1), la = side > 0 ? Math.PI + .32 : -.32;
+    S.launch = { side, x: CX + Math.cos(la) * (AR - p.ballR - 16), y: CY + Math.sin(la) * (AR - p.ballR - 16), rimA: la, ang: 0, f: 0 };
+    S.spawn = S.launch;
     buildGlass(S); S.reach = reach(S, p.ballR);
     // coins on the rings; the ones that start under glass get the big values
     const vals = VALS[p.vals] || VALS.low, cand = [];
@@ -239,33 +278,30 @@ const E = {
     pick(true); pick(false); pick(null);
     S.coins.forEach((cn, i) => {
       cn.glass = covered(S, cn); const set = vals[cn.glass ? 1 : 0];
-      cn.m = set[(rnd() * set.length) | 0]; cn.bit = 2 ** i; cn.f = 0; cn.n = 0; delete cn.used;
+      cn.m = set[(rnd() * set.length) | 0]; cn.bit = 2 ** i; cn.cool = 0; cn.f = 0; cn.n = 0; delete cn.used;
     });
     if (S.lay === 'core' || S.lay === 'ring') { // the innermost glass coin holds the biggest value
       let best = null; for (const cn of S.coins) if (cn.glass && (!best || cn.k < best.k)) best = cn;
       if (best) best.m = vals[1][vals[1].length - 1];
     }
     S.main = S.coins.reduce((a, c) => (!a || c.m > a.m ? c : a), null);
-    S.log = []; S.muls = 0; S.fin = 0; S.seed0 = Math.round(p.start); S.spT = .3;
-    S.spawn = { x: CX - 10, y: CY - AR + p.ballR + 14 }; S.spVx = S.lay === 'right' ? 110 : 0;
+    S.log = []; S.muls = 0; S.fin = 0; S.shots = 0; S.idle = 0;
+    launch(S, p);
     S.reach = null; S.gcv = undefined;
   },
   step(S, p, h) {
     const B = S.balls, e = p.bounce;
-    if (!S.fin) { // spawner under the marker at the top
-      S.spT -= h;
-      if (S.spT <= 0) {
-        const sx = S.spawn.x + rr(-6, 6), sy = S.spawn.y, free = !B.some(b => Math.hypot(b.x - sx, b.y - sy) < b.r * 2.2) && !isGlass(S, sx, sy);
-        if (S.seed0 > 0) { if (free && room(S, p) > 0) { S.seed0--; B.push(mk(S, p, sx, sy, S.spVx + rr(-20, 20), 0, 0)); } S.spT = .22; }
-        else if (p.rate > 0) { if (free && room(S, p) > 0) B.push(mk(S, p, sx, sy, S.spVx + rr(-20, 20), 0, 0)); S.spT = 1 / (p.rate * (1 + S.t / 25)); } // the stream speeds up over time
-        else { if (B.length < 2 && free) B.push(mk(S, p, sx, sy, 0, 0, 0)); S.spT = 1; }
-      }
-    }
+    S.launch.f = Math.max(0, S.launch.f - h * 3);
+    // pacing: compare the count with an exponential curve that reaches the cap at ~PACE s; a run that lags gets
+    // quicker relaunches and coins that recharge at once, a run that races ahead gets slower-recharging coins
+    S.lag = B.length / Math.exp(Math.log(p.maxBalls) * Math.min(1, S.t / PACE));
+    S.lt = S.lag < .3 ? (S.lt || 0) + h : 0;
+    if (!S.fin && ((S.idle += h) > IDLE || S.lt > .9) && B.length < p.maxBalls) { launch(S, p); S.lt = 0; } // nothing happened for a while, or far behind: fire again
     for (let k = 0; k < S.arcR.length; k++) { // rings rotate (coins ride along) or sway like pendulums (coins stay put)
       if (S.ride) S.arcRot[k] += S.arcW[k] * h;
       else S.arcRot[k] = p.sway * Math.sin((S.t + h) * (1.1 + k * .13) + S.arcPh[k]);
     }
-    for (const cn of S.coins) { coinPos(S, cn); cn.f = Math.max(0, cn.f - h * 3); }
+    for (const cn of S.coins) { coinPos(S, cn); cn.f = Math.max(0, cn.f - h * 3); cn.cool -= h; }
     const gv = p.grav * h;
     for (const b of B) {
       b.px = b.x; b.py = b.y; b.vy += gv;
@@ -285,11 +321,12 @@ const E = {
       for (let i = 0; i < n0; i++) {
         const b = B[i];
         for (const cn of S.coins) {
-          if (b.mask & cn.bit) continue;
+          if (b.mask & cn.bit || cn.cool > 0) continue; // a coin that just fired reloads for a moment
           const dx = b.x - cn.x, dy = b.y - cn.y; if (dx * dx + dy * dy > COIN * COIN) continue;
-          b.mask += cn.bit; multiply(S, p, b, cn);
+          b.mask |= cn.bit; multiply(S, p, b, cn); break;
         }
       }
+      if (S.balls.some(b => b.dead)) S.balls = S.balls.filter(b => !b.dead);
       if (B.length >= p.maxBalls || S.t > MAXT) E.finale(S);
     } else {
       const k = (S.t - S.fin - .5) / 1.3;
@@ -333,7 +370,14 @@ const E = {
     drawGlass(c, S);
     c.strokeStyle = neon; c.globalAlpha = .22; c.lineWidth = 16; c.beginPath(); c.arc(CX, CY, AR + 4, 0, TAU); c.stroke();
     c.globalAlpha = 1; c.lineWidth = 6; c.stroke();
-    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(CX - 22, CY - AR - 8); c.lineTo(CX + 22, CY - AR - 8); c.lineTo(CX, CY - AR + 18); c.closePath(); c.fill();
+    { // launcher on the rim: a white barrel pointing along the last shot + an arrow
+      const L = S.launch, a = L.ang, k = 1 - L.f * .25, bx = CX + Math.cos(L.rimA) * (AR + 2), by = CY + Math.sin(L.rimA) * (AR + 2);
+      c.save(); c.translate(bx, by); c.rotate(a); c.fillStyle = '#fff';
+      c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill();
+      c.fillRect(0, -9, 42 * k, 18);
+      c.beginPath(); c.moveTo(48 * k + 4, -16); c.lineTo(48 * k + 30, 0); c.lineTo(48 * k + 4, 16); c.closePath(); c.fill();
+      c.restore();
+    }
     if (+p.trail) for (const b of S.balls) trail(c, b);
     c.fillStyle = S.ballC; c.beginPath(); // balls: flat, solid
     for (const b of S.balls) { c.moveTo(b.x + b.r, b.y); c.arc(b.x, b.y, b.r, 0, TAU); }
@@ -403,27 +447,27 @@ E.randomize = (card, rng) => {
   const R = (a, b, s = 1) => +(Math.round((a + (b - a) * rng()) / s) * s).toFixed(3), pick = a => a[Math.floor(rng() * a.length)];
   const d = card.def, p = { ...d };
   p.arcs = R(4, 6); p.vals = pick(['low', 'low', 'mid', 'high']); p.coins = R(5, 9);
-  p.chip = R(3, 6, .5); p.hard = pick([1, 1, 1, 2]); p.ballR = R(12, 16); p.grav = R(1100, 1600, 50); p.bounce = R(.25, .5, .05);
-  p.start = R(4, 10); p.rate = R(1.5, 3.5, .5); p.maxBalls = R(260, 450, 10);
+  p.chip = R(3, 6, .5); p.hard = pick([1, 1, 1, 2]); p.ballR = R(12, 16); p.grav = R(900, 1200, 50); p.bounce = R(.25, .5, .05);
+  p.shot = R(760, 900, 10); p.burst = R(580, 780, 10); p.side = pick(['auto', 'left', 'right']); p.maxBalls = R(260, 450, 10);
   p.spin = d.spin > 0 ? R(.15, .5, .05) : 0; p.sway = d.spin > 0 ? 0 : R(.2, .45, .01);
   p.ball = pick(BALLS.map(o => o[0])); p.neon = pick(NEON.map(o => o[0])); p.trail = pick(['0', '0', '0', '10']);
   return p;
 };
 
-const base = { layout: 'right', arcs: 5, sway: .3, spin: 0, vals: 'low', coins: 7, start: 6, rate: 3, chip: 5, hard: 1, ballR: 15, grav: 1400,
-  bounce: .35, maxBalls: 320, ball: '#ff2a2a', neon: '#4fd9ea', trail: '0' };
+const base = { layout: 'right', arcs: 5, sway: .3, spin: 0, vals: 'low', coins: 9, side: 'auto', shot: 820, burst: 680, chip: 5, hard: 1, ballR: 15, grav: 1000,
+  bounce: .55, maxBalls: 360, ball: '#ff2a2a', neon: '#4fd9ea', trail: '0' };
 Z.register('glass', E, [
   { id: 'glass', title: 'Разбей стекло — там x7', name: 'Стекло: половина',
-    desc: 'Полукольца с монетами-множителями, а правая половина арены закрыта стеклом. Шарики откалывают от него острые куски и добираются до крупных множителей.',
-    def: { ...base, hard: 2 } },
+    desc: 'Один шарик вылетает сбоку. Монета xN превращает его в N шариков, а правая половина арены закрыта стеклом — шарики откалывают куски и добираются до крупных множителей.',
+    def: { ...base } },
   { id: 'glassfloor', title: 'Стеклянное дно', name: 'Стекло: дно',
-    desc: 'Самые крупные множители лежат на дне чаш под стеклом. Шарики падают, бьют по стеклу и выкалывают его по кусочку.',
-    def: { ...base, layout: 'bottom', vals: 'mid', coins: 8, ball: '#ffd23a', neon: '#b38bff', chip: 4.5 } },
+    desc: 'Пушка сбоку стреляет одним шариком. Множители размножают шарики, а самые крупные лежат под стеклом на дне — его выкалывают по кусочку.',
+    def: { ...base, layout: 'bottom', vals: 'mid', coins: 8, ball: '#ffd23a', neon: '#b38bff', chip: 4, maxBalls: 560 } },
   { id: 'glassring', title: 'Кольцо из стекла', name: 'Стекло: кольцо',
-    desc: 'Полукольца вращаются, а середину арены опоясывает стеклянное кольцо. Внутри — самый большой множитель.',
-    def: { ...base, layout: 'ring', arcs: 6, spin: .3, sway: 0, vals: 'mid', coins: 8, ball: '#ffffff', ballR: 12, chip: 3, hard: 3, start: 3, rate: 1.5, maxBalls: 500 } },
+    desc: 'Один выстрел сбоку, полукольца вращаются, середину опоясывает стеклянное кольцо. Каждая монета xN выпускает N шариков, внутри — самый большой множитель.',
+    def: { ...base, layout: 'ring', arcs: 6, spin: .3, sway: 0, vals: 'mid', coins: 8, ball: '#ffffff', ballR: 12, chip: 4, hard: 1, maxBalls: 500 } },
   { id: 'glasscore', title: 'Стеклянное ядро', name: 'Стекло: ядро',
-    desc: 'Центр арены — стеклянный диск с множителем x10 внутри. Вращающиеся полукольца бросают шарики на стекло.',
-    def: { ...base, layout: 'core', arcs: 5, spin: .25, sway: 0, vals: 'mid', coins: 7, ball: '#6dff6a', neon: '#ffcf5a', ballR: 12, chip: 3, hard: 3, start: 3, rate: 1.5, maxBalls: 500 } },
+    desc: 'Один шарик вылетает сбоку, монеты xN размножают его. Центр арены — стеклянный диск с самым крупным множителем внутри.',
+    def: { ...base, layout: 'core', arcs: 6, spin: .3, sway: 0, vals: 'mid', coins: 10, ball: '#6dff6a', neon: '#ffcf5a', ballR: 12, chip: 4, hard: 1, maxBalls: 500 } },
 ]);
 })(globalThis.Z);

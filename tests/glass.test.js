@@ -1,6 +1,7 @@
 // Glass mode tests: jagged chunks of ~chip% of the sheet knocked out at the impact point, no tunnelling through
 // intact glass, coins sealed behind glass fire only once a ball-sized path from the spawn exists, exact
-// multiplication with the cap, count <= cap, finale reached, no NaN, frame cost near the cap.
+// 1 -> N multiplication (one ball shot from the side launcher at start; a xN coin replaces the ball by exactly N
+// balls, capped), ball count conservation, count <= cap, finale reached, no NaN, frame cost near the cap.
 // Run: node tests/glass.test.js [seedsPerCard=30] [randomSets=30]
 const Z = require('./harness');
 const E = Z.ENG.glass, C = E.CELL, GW = E.GW, GH = E.GH;
@@ -31,12 +32,18 @@ function pathTo(S, x, y, cl) {
   return false;
 }
 
-const stats = { runs: 0, chunks: 0, cracks: 0, fill: 0, doneT: [], glassT: [], ms: 0, msN: 0, worst: 0, maxBalls: 0 };
+const stats = { runs: 0, chunks: 0, cracks: 0, fill: 0, doneT: [], glassT: [], ms: 0, msN: 0, worst: 0, maxBalls: 0, exact: 0, shots: [] };
 function runOne(id, p, seed, tag) {
   const S = Z.makeSim(id, p, seed, true), cap = p.maxBalls;
-  let bad = null, hi = 0, li = 0, doneAt = null, gT = null; const open = new Set();
+  let bad = null, hi = 0, li = 0, doneAt = null, gT = null, spawned = 0; const open = new Set();
   check(S.coins.some(c => c.glass), `${tag}: no coin behind glass`);
   check(S.coins.some(c => !c.glass), `${tag}: no open coin`);
+  if (S.balls.length !== 1 || S.shots !== 1) bad = `start: ${S.balls.length} balls, ${S.shots} shots (want exactly one shot ball)`;
+  else {
+    const b = S.balls[0], L = S.launch, d = Math.hypot(L.x - Z.CX, L.y - Z.CY);
+    if (Math.abs(L.x - Z.CX) < E.AR * .6 || d < E.AR * .8) bad = 'launcher is not on the side of the rim';
+    if (Math.hypot(b.vx, b.vy) < 300 || Math.sign(b.vx) !== -Math.sign(L.x - Z.CX)) bad = 'first ball is not shot inward from the side';
+  }
   for (const c of S.coins) if (c.glass && pathTo(S, c.x, c.y, p.ballR * .6)) bad = 'a coin marked as behind glass is reachable at start';
   for (let f = 0; f < MAX_T * 60 && !bad; f++) {
     const n = S.balls.length, t0 = process.hrtime.bigint();
@@ -59,13 +66,16 @@ function runOne(id, p, seed, tag) {
     }
     for (; li < S.log.length; li++) {
       const l = S.log[li];
-      if (l.add !== Math.min(l.m - 1, l.room)) { bad = `x${l.m} added ${l.add}, room ${l.room}`; break; }
+      if (l.out !== Math.min(l.m, l.room + 1) || l.kids.length !== l.out) { bad = `x${l.m} fired ${l.kids.length} balls, room ${l.room}`; break; }
+      if (l.kids.some(k => !k.dead && !(k.mask & l.cn.bit))) { bad = 'a fired ball may re-trigger its own coin or ignores other coins'; break; }
+      if (l.m <= l.room + 1) stats.exact++; spawned += l.out - 1;
       if (l.glass && !open.has(l.cn)) {
         if (!pathTo(S, l.cn.x, l.cn.y, p.ballR * .6)) { bad = `x${l.m} behind glass fired at t=${t.toFixed(2)} with no path through the glass`; break; }
         open.add(l.cn); if (gT == null) gT = t;
       }
     }
     if (bad) break;
+    if (!S.fin && S.balls.length !== S.shots + spawned) { bad = `balls ${S.balls.length} != shots ${S.shots} + spawned ${spawned}`; break; }
     for (const b of S.balls) {
       if (!Number.isFinite(b.x + b.y + b.vx + b.vy)) { bad = 'NaN'; break; }
       const i = Math.floor(b.x / C), j = Math.floor(b.y / C);
@@ -77,6 +87,7 @@ function runOne(id, p, seed, tag) {
   stats.runs++;
   check(!bad, `${tag}: ${bad}`);
   if (!bad) check(doneAt != null, `${tag}: not done in ${MAX_T}s`);
+  stats.shots.push(S.shots);
   if (doneAt != null) stats.doneT.push(doneAt); if (gT != null) stats.glassT.push(gT);
   check(typeof E.count(S, p) === 'string', `${tag}: count() must be a string`);
 }
@@ -97,7 +108,7 @@ for (const c of cards) {
   let k = -1; for (let q = 0; q < S.own.length; q++) if (S.own[q] && S.own[q - GW * 40] === 0 && S.own.slice(q, q + 40).every(v => v)) { k = q; break; }
   if (k < 0) { check(false, `${c.id}: no flat glass top found`); continue; }
   const x = (k % GW + 20) * C, y = Math.floor(k / GW) * C - p.ballR - 1;
-  S.balls = [{ x, y, px: x, py: y, vx: 0, vy: 900, r: p.ballR, c: '#f00', mask: 0, cd: 0, tr: [] }]; S.seed0 = 0; p.rate = 0;
+  S.balls = [{ x, y, px: x, py: y, vx: 0, vy: 900, r: p.ballR, c: '#f00', mask: 0, cd: 0, tr: [] }]; S.idle = -1e9;
   const before = S.gn; for (let i = 0; i < 40 && !S.hits.length; i++) S.eng.step(S, p, 1 / 240);
   const h = S.hits[0], frac = (before - S.gn) / S.g0;
   check(h && h.poly && Math.hypot(h.x - x, h.y - (y + p.ballR)) < p.ballR + 6, `${c.id}: isolated hit not at the impact`);
@@ -106,6 +117,7 @@ for (const c of cards) {
 const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
 console.log(`runs ${stats.runs}; chunks ${stats.chunks} (mean ${(100 * stats.fill / Math.max(1, stats.chunks)).toFixed(0)}% of the chunk was still glass), crack-only hits ${stats.cracks}`);
 console.log(`first coin behind glass fired at ${avg(stats.glassT).toFixed(1)} s avg; done at ${avg(stats.doneT).toFixed(1)} s avg, ${Math.max(...stats.doneT).toFixed(1)} s max; max balls ${stats.maxBalls}`);
+console.log(`${stats.exact} multiplications replaced 1 ball by exactly N; shots per run: avg ${avg(stats.shots).toFixed(1)}, max ${Math.max(...stats.shots)}`);
 console.log(`frame (4 steps + particles) near cap: ${(stats.ms / Math.max(1, stats.msN)).toFixed(2)} ms avg, ${stats.worst.toFixed(1)} ms worst; total ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 if (fail) console.log(Object.entries(fails).map(([k, v]) => `${v}× ${k}`).join('\n'));
 console.log(fail ? `${fail} failures` : 'glass OK');
