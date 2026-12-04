@@ -48,11 +48,10 @@ docker compose up -d --build
 
 ## Лицензия / License
 
-[PolyForm Noncommercial 1.0.0](LICENSE.md). Код открыт: его можно читать, запускать, изменять
-и распространять для **некоммерческих** целей (личные проекты, учёба, исследования, некоммерческие
-организации). Коммерческое использование — только с письменного разрешения автора.
+[Apache License 2.0](LICENSE). Можно свободно использовать, изменять и распространять, в том числе
+в коммерческих целях, сохраняя уведомления об авторстве (см. [NOTICE](NOTICE)).
 
-The source is available under [PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share
-for any **noncommercial** purpose. Commercial use requires a separate license from the author.
+Free to use, modify and distribute, including commercially, under the [Apache License 2.0](LICENSE);
+keep the copyright and [NOTICE](NOTICE).
 
-Required Notice: Copyright (c) 2026 dzdu (https://github.com/dzdu/satisfy-generator)
+Copyright 2026 dzdu
