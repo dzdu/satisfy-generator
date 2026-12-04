@@ -1,5 +1,7 @@
 # Satisfying Animation Generator
 
+Try it out[https://www.satisfy-gen.online]
+
 Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose a scene, tweak the parameters (or hit **Random**), and record a vertical 1080×1920 video with sound.
 
 **Scenes:** Escape the Rings · Neon Rings · Multiplier Cascade · Multiplying Traps · Spike Pit · Smash Breaker · Laser Battle.
