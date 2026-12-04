@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Генератор залипалок</title>
-<meta name="description" content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16.">
+<meta name="description" data-i18n-content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16." content="Физические «залипательные» анимации для Shorts, Reels и TikTok: выбери сцену, покрути параметры, запиши вертикальное видео 9:16.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141118'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23ff5a36' stroke-width='5' stroke-dasharray='110 30'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23ffc23a' stroke-width='4' stroke-dasharray='50 20'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13,14 +13,15 @@
 </head>
 <body>
 <header class="band top">
+  <div class="lang" role="group" data-i18n-aria="Язык" aria-label="Язык"><button class="mode" data-lang="en">EN</button><button class="mode" data-lang="ru">RU</button></div>
   <div>
-    <h1>Генератор залипалок</h1>
-    <p class="lead">Физические анимации для шортсов. Выбери сцену, покрути ползунки или нажми «Рандом» и запиши вертикальный ролик 9:16 со звуком.</p>
+    <h1 data-i18n>Генератор залипалок</h1>
+    <p class="lead" data-i18n>Физические анимации для шортсов. Выбери сцену, покрути ползунки или нажми «Рандом» и запиши вертикальный ролик 9:16 со звуком.</p>
   </div>
 </header>
 
-<div class="modes" id="modes" role="tablist" aria-label="Режимы"></div>
-<nav class="cards" id="cards" aria-label="Сцены"></nav>
+<div class="modes" id="modes" role="tablist" data-i18n-aria="Режимы" aria-label="Режимы"></div>
+<nav class="cards" id="cards" data-i18n-aria="Сцены" aria-label="Сцены"></nav>
 
 <main class="work">
   <section class="panel" aria-labelledby="ptitle">
@@ -30,46 +31,48 @@
         <p class="pdesc" id="pdesc"></p>
       </div>
       <div class="pbtns">
-        <button class="btn" id="bRand" title="Случайные параметры и траектория">Рандом</button>
-        <button class="btn ghost" id="bDef">По умолчанию</button>
+        <button class="btn" id="bRand" data-i18n data-i18n-title="Случайные параметры и траектория" title="Случайные параметры и траектория">Рандом</button>
+        <button class="btn ghost" id="bDef" data-i18n>По умолчанию</button>
       </div>
     </div>
     <div class="ctls" id="ctls"></div>
     <details class="glob" open>
-      <summary>Общие настройки</summary>
+      <summary data-i18n>Общие настройки</summary>
       <div class="ctls" id="gctls"></div>
     </details>
   </section>
 
-  <section class="stage" aria-label="Превью">
+  <section class="stage" data-i18n-aria="Превью" aria-label="Превью">
     <div class="screen"><canvas id="cv" width="1080" height="1920"></canvas></div>
     <div class="bar">
-      <button class="btn ghost" id="bReplay" title="Тот же сид — та же траектория">Повтор</button>
-      <button class="btn ghost" id="bNew" title="Новый сид">Новый запуск</button>
-      <button class="btn ghost" id="bPause">Пауза</button>
+      <button class="btn ghost" id="bReplay" data-i18n data-i18n-title="Тот же сид — та же траектория" title="Тот же сид — та же траектория">Повтор</button>
+      <button class="btn ghost" id="bNew" data-i18n data-i18n-title="Новый сид" title="Новый сид">Новый запуск</button>
+      <button class="btn ghost" id="bPause" data-i18n>Пауза</button>
       <span class="seed" id="seed"></span>
     </div>
     <div class="rec">
-      <label class="sel"><span>Длина ролика</span>
-        <select id="recLen"><option value="15">15 с</option><option value="30" selected>30 с</option><option value="60">60 с</option><option value="0">До остановки</option></select>
+      <label class="sel"><span data-i18n>Длина ролика</span>
+        <select id="recLen"><option value="15" data-i18n>15 с</option><option value="30" selected data-i18n>30 с</option><option value="60" data-i18n>60 с</option><option value="0" data-i18n>До остановки</option></select>
       </label>
-      <button class="btn rec-btn" id="bRec">● Записать</button>
-      <button class="btn ghost" id="bShare">Ссылка на пресет</button>
+      <button class="btn rec-btn" id="bRec" data-i18n>● Записать</button>
+      <button class="btn ghost" id="bShare" data-i18n>Ссылка на пресет</button>
     </div>
     <p class="status" id="status" role="status"></p>
     <div class="out" id="out" hidden>
       <video id="vid" controls playsinline></video>
       <div class="outbtns">
-        <a class="btn" id="dlWebm" download>Скачать</a>
-        <button class="btn ghost" id="bMp4">Сконвертировать в MP4</button>
+        <a class="btn" id="dlWebm" download data-i18n>Скачать</a>
+        <button class="btn ghost" id="bMp4" data-i18n>Сконвертировать в MP4</button>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="band foot">
-  <p>Всё считается в браузере: физика, звук и запись. Сервер нужен только для ссылок на пресеты и конвертации в MP4.</p>
+  <p data-i18n>Всё считается в браузере: физика, звук и запись. Сервер нужен только для ссылок на пресеты и конвертации в MP4.</p>
 </footer>
+<script src="i18n.js"></script>
+<script src="i18n-engines.js"></script>
 <script src="core.js"></script>
 <script src="engines/escape.js"></script>
 <script src="engines/cascade.js"></script>

@@ -3,7 +3,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const web = path.join(__dirname, '..', 'web');
 globalThis.Z = {};
-const files = ['core.js', ...fs.readdirSync(path.join(web, 'engines')).filter(f => f.endsWith('.js')).sort().map(f => 'engines/' + f)];
+const files = ['i18n.js', 'i18n-engines.js', 'core.js', ...fs.readdirSync(path.join(web, 'engines')).filter(f => f.endsWith('.js')).sort().map(f => 'engines/' + f)];
+globalThis.localStorage = { getItem: () => null, setItem: () => { } };
 for (const f of files) vm.runInThisContext(fs.readFileSync(path.join(web, f), 'utf8'), { filename: f });
 const Z = globalThis.Z;
 Z.params = id => ({ ...Z.cardById(id).def });

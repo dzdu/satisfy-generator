@@ -1,5 +1,6 @@
 {
 'use strict';
+const T = Z.t;
 const { W, H, CX, CY, clamp, rr, R_, S_, C_, ENG, CARDS, cardById, makeSim, advance, render } = Z;
 const rnd = Math.random;
 const GPARAMS = [
@@ -65,7 +66,7 @@ const MODE_NAMES = { escape: 'Кольца', cascade: 'Каскад', traps: 'Л
 let modeFilter = '';
 function buildModes() {
   const engs = [...new Set(CARDS.map(c => c.eng))];
-  $('modes').innerHTML = [['', 'Все']].concat(engs.map(e => [e, MODE_NAMES[e] || e]))
+  $('modes').innerHTML = [['', T('Все')]].concat(engs.map(e => [e, T(MODE_NAMES[e] || e)]))
     .map(([e, l]) => `<button class="mode" role="tab" data-e="${esc(e)}" aria-selected="${e === modeFilter}">${esc(l)}</button>`).join('');
   $('modes').querySelectorAll('.mode').forEach(b => b.onclick = () => {
     modeFilter = b.dataset.e;
@@ -75,7 +76,7 @@ function buildModes() {
   });
 }
 function buildCards() {
-  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${esc(c.id)}" aria-pressed="false"><canvas width="200" height="200"></canvas><b>${esc(c.name)}</b><span>${esc(c.desc)}</span></button>`).join('');
+  $('cards').innerHTML = CARDS.map(c => `<button class="card" data-id="${esc(c.id)}" aria-pressed="false"><canvas width="200" height="200"></canvas><b>${esc(T(c.name))}</b><span>${esc(T(c.desc))}</span></button>`).join('');
   const els = [...$('cards').querySelectorAll('.card')];
   els.forEach(el => { el.onclick = () => select(el.dataset.id); });
   // Render thumbnails one at a time after first paint so the page opens instantly.
@@ -84,17 +85,17 @@ function buildCards() {
 }
 function ctlHtml(d, v, pre) {
   const id = pre + d.k;
-  if (d.t === 'r') return `<label class="ctl"><span class="lab">${esc(d.l)}<output id="o-${id}">${fmt(v, d.s)}</output></span><input type="range" id="${id}" data-k="${d.k}" min="${d.min}" max="${d.max}" step="${d.s}" value="${v}"></label>`;
-  if (d.t === 's') return `<label class="ctl"><span class="lab">${esc(d.l)}</span><select id="${id}" data-k="${d.k}">${d.o.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-  if (d.t === 'c') return `<label class="ctl chk"><input type="checkbox" id="${id}" data-k="${d.k}"${v ? ' checked' : ''}>${esc(d.l)}</label>`;
-  return `<label class="ctl"><span class="lab">${esc(d.l)}</span><input type="text" id="${id}" data-k="${d.k}" value="${esc(v)}" maxlength="80"></label>`;
+  if (d.t === 'r') return `<label class="ctl"><span class="lab">${esc(T(d.l))}<output id="o-${id}">${fmt(v, d.s)}</output></span><input type="range" id="${id}" data-k="${d.k}" min="${d.min}" max="${d.max}" step="${d.s}" value="${v}"></label>`;
+  if (d.t === 's') return `<label class="ctl"><span class="lab">${esc(T(d.l))}</span><select id="${id}" data-k="${d.k}">${d.o.map(([k, l]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(T(l))}</option>`).join('')}</select></label>`;
+  if (d.t === 'c') return `<label class="ctl chk"><input type="checkbox" id="${id}" data-k="${d.k}"${v ? ' checked' : ''}>${esc(T(d.l))}</label>`;
+  return `<label class="ctl"><span class="lab">${esc(T(d.l))}</span><input type="text" id="${id}" data-k="${d.k}" value="${esc(v)}" maxlength="80"></label>`;
 }
 const fmt = (v, s) => s < 1 ? (+v).toFixed(s < .1 ? 2 : 1) : String(Math.round(v));
 function readInput(el, d) { return d.t === 'r' ? +el.value : d.t === 'c' ? el.checked : el.value; }
 let rt = 0;
 function buildControls() {
   const card = cardById(st.cur), p = params(st.cur), defs = ENG[card.eng].params;
-  $('ptitle').textContent = card.name; $('pdesc').textContent = card.desc;
+  $('ptitle').textContent = T(card.name); $('pdesc').textContent = T(card.desc);
   $('ctls').innerHTML = defs.map(d => ctlHtml(d, p[d.k], 'p-')).join('');
   defs.forEach(d => {
     const el = $('p-' + d.k);
@@ -114,9 +115,9 @@ function buildGlobals() {
   });
 }
 function restart() {
-  try { S = makeSim(st.cur, params(st.cur), seed); paused = false; $('bPause').textContent = 'Пауза'; }
-  catch (e) { console.error(e); status('Ошибка в сцене: ' + e.message); }
-  $('seed').textContent = 'сид ' + seed;
+  try { S = makeSim(st.cur, params(st.cur), seed); paused = false; $('bPause').textContent = T('Пауза'); }
+  catch (e) { console.error(e); status(T('Ошибка в сцене: {msg}', { msg: e.message })); }
+  $('seed').textContent = T('сид {seed}', { seed });
 }
 function select(id) {
   st.cur = cardById(id).id; save(); buildControls(); restart();
@@ -150,39 +151,39 @@ function frame(now) {
       if (S.doneT > 2.5 && st.G.auto && !rec) { seed = (Math.random() * 1e9) | 0; restart(); }
     }
     if (S) render(ctx, S, st.G, true);
-  } catch (e) { console.error(e); status('Ошибка в сцене: ' + e.message + '. Нажмите «Новый запуск».'); paused = true; $('bPause').textContent = 'Дальше'; }
+  } catch (e) { console.error(e); status(T('Ошибка в сцене: {msg}. Нажмите «Новый запуск».', { msg: e.message })); paused = true; $('bPause').textContent = T('Дальше'); }
 }
 
 /* ===== Recording ===== */
 let rec = null, recTimer = 0, recBlob = null, recUrl = '';
 function status(t) { $('status').textContent = t; }
 function startRec() {
-  if (!window.MediaRecorder || !cv.captureStream) { status('Этот браузер не умеет записывать видео с canvas. Попробуйте Chrome, Edge или Firefox.'); return; }
+  if (!window.MediaRecorder || !cv.captureStream) { status(T('Этот браузер не умеет записывать видео с canvas. Попробуйте Chrome, Edge или Firefox.')); return; }
   ensureAudio();
   const tracks = [...cv.captureStream(60).getVideoTracks()];
   if (dest && st.G.sound) tracks.push(...dest.stream.getAudioTracks());
   const types = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
   const mt = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
   const chunks = [];
-  try { rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 12e6 }); } catch (e) { status('Не удалось начать запись: ' + e.message); rec = null; return; }
+  try { rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 12e6 }); } catch (e) { status(T('Не удалось начать запись: {msg}', { msg: e.message })); rec = null; return; }
   rec.ondataavailable = e => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     recBlob = new Blob(chunks, { type: rec.mimeType || mt || 'video/webm' }); rec = null;
     if (recUrl) URL.revokeObjectURL(recUrl); recUrl = URL.createObjectURL(recBlob);
     const ext = recBlob.type.includes('mp4') ? 'mp4' : 'webm';
     $('vid').src = recUrl; $('dlWebm').href = recUrl; $('dlWebm').download = `zalipalka-${st.cur}-${seed}.${ext}`;
-    $('dlWebm').textContent = 'Скачать .' + ext; $('bMp4').hidden = API !== true;
-    $('out').hidden = false; $('bRec').textContent = '● Записать'; $('bRec').classList.remove('on');
-    status(`Готово: ${(recBlob.size / 1048576).toFixed(1)} МБ.`);
+    $('dlWebm').textContent = T('Скачать .{ext}', { ext }); $('bMp4').hidden = API !== true;
+    $('out').hidden = false; $('bRec').textContent = T('● Записать'); $('bRec').classList.remove('on');
+    status(T('Готово: {mb} МБ.', { mb: (recBlob.size / 1048576).toFixed(1) }));
   };
-  paused = false; $('bPause').textContent = 'Пауза'; restart(); rec.start(500);
-  $('bRec').textContent = '■ Стоп'; $('bRec').classList.add('on');
+  paused = false; $('bPause').textContent = T('Пауза'); restart(); rec.start(500);
+  $('bRec').textContent = T('■ Стоп'); $('bRec').classList.add('on');
   const len = +$('recLen').value, t0 = performance.now();
   clearInterval(recTimer);
   recTimer = setInterval(() => {
     const s = (performance.now() - t0) / 1000;
     if (!rec) { clearInterval(recTimer); return; }
-    status(`Запись… ${s.toFixed(0)} с` + (len ? ` из ${len}` : ''));
+    status(T('Запись… {s} с', { s: s.toFixed(0) }) + (len ? T(' из {len}', { len }) : ''));
     if ((len && s >= len) || (!len && S.doneT > 2.5)) stopRec();
   }, 250);
 }
@@ -196,18 +197,18 @@ async function share() {
     const r = await fetch('api/presets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scene: st.cur, params: params(st.cur), global: st.G, seed }) });
     if (!r.ok) throw new Error(await r.text());
     const { id } = await r.json(), url = `${location.origin}${location.pathname}?p=${id}#${st.cur}`;
-    try { await navigator.clipboard.writeText(url); status('Ссылка скопирована: ' + url); } catch (e) { status('Ссылка: ' + url); }
-  } catch (e) { status('Не удалось сохранить пресет: ' + e.message); }
+    try { await navigator.clipboard.writeText(url); status(T('Ссылка скопирована: {url}', { url })); } catch (e) { status(T('Ссылка: {url}', { url })); }
+  } catch (e) { status(T('Не удалось сохранить пресет: {msg}', { msg: e.message })); }
 }
 async function toMp4() {
-  if (!recBlob) return; $('bMp4').disabled = true; status('Конвертирую в MP4…');
+  if (!recBlob) return; $('bMp4').disabled = true; status(T('Конвертирую в MP4…'));
   try {
     const r = await fetch('api/convert', { method: 'POST', headers: { 'Content-Type': recBlob.type || 'video/webm' }, body: recBlob });
     if (!r.ok) throw new Error((await r.text()) || r.status);
     const b = await r.blob(), u = URL.createObjectURL(b), a = $('dlWebm');
-    a.href = u; a.download = `zalipalka-${st.cur}-${seed}.mp4`; a.textContent = 'Скачать .mp4'; $('bMp4').hidden = true;
-    status(`MP4 готов: ${(b.size / 1048576).toFixed(1)} МБ.`);
-  } catch (e) { status('Конвертация не удалась: ' + e.message); }
+    a.href = u; a.download = `zalipalka-${st.cur}-${seed}.mp4`; a.textContent = T('Скачать .{ext}', { ext: 'mp4' }); $('bMp4').hidden = true;
+    status(T('MP4 готов: {mb} МБ.', { mb: (b.size / 1048576).toFixed(1) }));
+  } catch (e) { status(T('Конвертация не удалась: {msg}', { msg: e.message })); }
   $('bMp4').disabled = false;
 }
 async function loadPreset() {
@@ -230,8 +231,8 @@ async function loadPreset() {
       else if (d.t === 't' && typeof v === 'string') st.G[d.k] = v.slice(0, 80);
     }
     if (Number.isInteger(j.seed)) seed = j.seed;
-    buildGlobals(); select(card.id); status('Пресет загружен.');
-  } catch (e) { status('Пресет не найден.'); }
+    buildGlobals(); select(card.id); status(T('Пресет загружен.'));
+  } catch (e) { status(T('Пресет не найден.')); }
 }
 
 /* ===== Wire up ===== */
@@ -239,7 +240,7 @@ $('bRand').onclick = () => { ensureAudio(); randomize(); };
 $('bDef').onclick = () => { delete st.P[st.cur]; save(); buildControls(); restart(); };
 $('bReplay').onclick = () => { ensureAudio(); restart(); };
 $('bNew').onclick = () => { ensureAudio(); seed = (Math.random() * 1e9) | 0; restart(); };
-$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Дальше' : 'Пауза'; };
+$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = T(paused ? 'Дальше' : 'Пауза'); };
 $('bRec').onclick = () => rec ? stopRec() : startRec();
 $('bShare').onclick = share;
 $('bMp4').onclick = toMp4;
@@ -248,6 +249,18 @@ window.addEventListener('hashchange', () => { const h = location.hash.slice(1); 
 
 const h0 = location.hash.slice(1);
 if (CARDS.some(c => c.id === h0)) st.cur = h0;
+function applyLang() {
+  Z.applyStatic();
+  document.querySelectorAll('.lang .mode').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === Z.getLang()));
+  $('bPause').textContent = T(paused ? 'Дальше' : 'Пауза'); $('bRec').textContent = T(rec ? '■ Стоп' : '● Записать');
+  if (S) $('seed').textContent = T('сид {seed}', { seed });
+}
+document.querySelectorAll('.lang .mode').forEach(b => b.onclick = () => {
+  Z.setLang(b.dataset.lang); applyLang();
+  const f = modeFilter; buildModes(); buildCards(); buildGlobals(); buildControls();
+  if (f) document.querySelector(`.mode[data-e="${f}"]`)?.click();
+});
+applyLang();
 buildModes(); buildCards(); buildGlobals(); buildControls(); restart(); loadPreset();
 if (document.fonts) document.fonts.ready.then(() => { });
 requestAnimationFrame(frame);

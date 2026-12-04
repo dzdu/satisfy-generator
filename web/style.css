@@ -16,7 +16,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,syste
 h1{font:800 clamp(30px,4.6vw,50px)/1.05 Unbounded,system-ui,sans-serif;margin:0 0 10px;text-wrap:balance}
 h2{font:600 22px/1.15 Unbounded,system-ui,sans-serif;margin:0 0 4px}
 .lead{margin:0;max-width:62ch;color:var(--mute)}
-.top{padding-bottom:12px}
+.top{padding-bottom:12px;position:relative}
+.lang{position:absolute;top:clamp(16px,2.4vw,32px);right:max(4vw,16px);display:flex;gap:6px}
+.top h1{padding-right:120px}
 
 .modes{display:flex;gap:8px;overflow-x:auto;padding:0 max(4vw,16px) 8px}
 .mode{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;font:600 14px Manrope,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
