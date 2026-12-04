@@ -292,7 +292,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 
 func staticHandler(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" || filepath.Ext(r.URL.Path) == ".html" {
+		// HTML, JS and CSS are always revalidated (cheap 304s): a release must never mix new HTML with old scripts.
+		if ext := filepath.Ext(r.URL.Path); r.URL.Path == "/" || ext == ".html" || ext == ".js" || ext == ".css" {
 			w.Header().Set("Cache-Control", "no-cache")
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=3600")
