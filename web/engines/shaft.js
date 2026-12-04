@@ -20,6 +20,10 @@ const SHP = {
   star: { v: Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * TAU / 10, q = i % 2 ? .62 : 1.4; return [Math.cos(a) * q, Math.sin(a) * q]; }), ro: 1.4, ri: .6, k: .3 },
 };
 const SHAPES = ['circle', 'tri', 'square', 'star'];
+for (const k of SHAPES) { // outward unit normals of the (convex hull) edges
+  const d = SHP[k]; if (!d.v) continue; const h = k === 'star' ? d.v.filter((_, i) => i % 2 === 0) : d.v;
+  d.en = h.map(([x, y], i) => { const [x2, y2] = h[(i + 1) % h.length], l = Math.hypot(y2 - y, x - x2); return [(y2 - y) / l, (x - x2) / l]; });
+}
 const VMAX = 2600, BAND = 24;
 
 // distance from the body centre to its boundary along unit direction (ux,uy) (world)
@@ -63,6 +67,31 @@ function vertHit(b, px, py, th, wvx, wvy, e, mu) {
   if (pen <= 0) return -1;
   return contact(b, nx, ny, pen, -nx * r, -ny * r, wvx, wvy, e, mu);
 }
+// polygon vs a convex wall corner P (spike tip, floor peak, exit edge) = the wedge behind both faces (inward normals n1, n2).
+// Separating-axis test on the two face normals + the shape's (hull) edge normals that point into the wedge's normal cone,
+// so a thin tip can never skewer a shape and get stuck poking out of its far side.
+function wedgeHit(b, px, py, n1x, n1y, n2x, n2y, wvx, e, mu) {
+  if (Math.hypot(b.x - px, b.y - py) >= b.ro) return -1;
+  const V = b.v, ca = b.ca, sa = b.sa;
+  let o1 = -1e9, o2 = -1e9, c1x = 0, c1y = 0, c2x = 0, c2y = 0;
+  for (const [x, y] of V) {
+    const wx = x * ca - y * sa, wy = x * sa + y * ca, rx = b.x + wx - px, ry = b.y + wy - py;
+    const d1 = -(rx * n1x + ry * n1y), d2 = -(rx * n2x + ry * n2y);
+    if (d1 > o1) { o1 = d1; c1x = wx; c1y = wy; } if (d2 > o2) { o2 = d2; c2x = wx; c2y = wy; }
+  }
+  if (o1 <= 0 || o2 <= 0) return -1;
+  let best = o1, ax = n1x, ay = n1y, cx = c1x, cy = c1y;
+  if (o2 < best) { best = o2; ax = n2x; ay = n2y; cx = c2x; cy = c2y; }
+  const det = n1x * n2y - n1y * n2x;
+  if (Math.abs(det) > 1e-9) for (const [lx, ly] of b.en) {
+    const wx = lx * ca - ly * sa, wy = lx * sa + ly * ca, al = (wx * n2y - wy * n2x) / det, be = (n1x * wy - n1y * wx) / det;
+    if (al < -1e-9 || be < -1e-9) continue; // wedge unbounded along this axis
+    let mn = 1e9; for (const [x, y] of V) { const q = (b.x + x * ca - y * sa - px) * wx + (b.y + x * sa + y * ca - py) * wy; if (q < mn) mn = q; }
+    const ov = -mn; if (ov <= 0) return -1;
+    if (ov < best) { best = ov; ax = wx; ay = wy; cx = px - b.x; cy = py - b.y; }
+  }
+  return contact(b, ax, ay, best, cx, cy, wvx, 0, e, mu);
+}
 // body vs the face of a segment (thickness th); returns impact speed or -1.
 // With an inward normal (inx,iny) the face is one-sided: a centre behind it is left to the safety net.
 // Polygons: the deepest of the vertices that project onto the segment; corners past the ends are left to vertHit.
@@ -75,7 +104,7 @@ function faceHit(b, x1, y1, x2, y2, th, wv1x, wv1y, wv2x, wv2y, e, mu, inx, iny)
     d = (b.x - x1) * inx + (b.y - y1) * iny; if (d >= b.ro + th) return -1;
     // centre behind the face: inside the face's slab means it tunnelled (safety net); outside the slab a corner of the
     // shape may still be stuck in the wall next to a convex corner (e.g. the exit edge): handled below if really in the wall
-    if (d <= 0 && (!b.v || (t >= 0 && t <= 1))) return -1;
+    if (d <= 0 && (!b.v || d <= -b.ro || (t >= 0 && t <= 1))) return -1;
     nx = inx; ny = iny;
   }
   else {
@@ -140,7 +169,6 @@ function profile(style, s, y0, y1, dep) {
 const maxDep = (style, seg) => style === 'teeth' ? (seg * .62 - 8) / .42 : style === 'saw' ? seg * 1.8 : seg * 1.4;
 
 const MULTC = { 1: '#ffd23f', 2: '#4dff7a', 3: '#3fd8ff', 4: '#ff5cf0', 5: '#ff8a3d' };
-const FONT = 'Unbounded, system-ui, sans-serif';
 
 const E = {
   params: [
@@ -162,9 +190,9 @@ const E = {
     const r = p.ballR, roM = r * (p.shape === 'mix' ? 1.4 : (SHP[p.shape] || SHP.circle).ro);
     const w = p.width, L = CX - w / 2, R = CX + w / 2;
     let n = clamp(Math.round(p.exits) || 1, 1, 3);
-    while (n > 1 && w / (2 * n) - 22 < 1.9 * roM) n--;
-    const ex = clamp(Math.max(p.exitW / 2, 1.9 * roM), 0, w / (2 * n) - 22);
-    const fd = clamp(.8 * (w / (2 * n) - ex), 70, 260), ch = 3 * roM + 24;
+    while (n > 1 && w / (2 * n) - 22 < 2.3 * roM) n--;
+    const ex = clamp(Math.max(p.exitW / 2, 2.3 * roM), 0, w / (2 * n) - 22);
+    const fd = clamp(.95 * (w / (2 * n) - ex), 80, 260), ch = 3 * roM + 24;
     const len = clamp(p.len, 400, 1250 - fd), top = Math.round(400 + (1250 - len - fd) / 2), bot = top + len, ey = bot + fd;
     const nt = clamp(Math.round(p.teeth), 2, 14), seg = len / nt, style = p.spike || 'tri';
     // wall motion amplitude & room for obstacles
@@ -208,6 +236,13 @@ const E = {
     let area = 0; for (let i = 0; i < nv; i++) { const j = (i + 1) % nv; area += g.x[i] * g.y[j] - g.x[j] * g.y[i]; }
     const sg = g.sg = area > 0 ? 1 : -1; g.mixed = []; g.nx = new Float64Array(nv); g.ny = new Float64Array(nv);
     for (let i = 0; i < nv; i++) { const j = (i + 1) % nv, ex = g.x[j] - g.x[i], ey = g.y[j] - g.y[i], l = Math.hypot(ex, ey) || 1; g.nx[i] = -sg * ey / l; g.ny[i] = sg * ex / l; if (g.side[i] !== g.side[j]) g.mixed.push(i); }
+    // convex solid corners (the free region is reflex there): both neighbouring edges solid and turning away from the free side
+    g.cvx = new Uint8Array(nv);
+    for (let i = 0; i < nv; i++) {
+      const h = (i + nv - 1) % nv, j = (i + 1) % nv; if (!g.solid[h] || !g.solid[i]) continue;
+      const e1x = g.x[i] - g.x[h], e1y = g.y[i] - g.y[h], e2x = g.x[j] - g.x[i], e2y = g.y[j] - g.y[i];
+      if ((e2x * g.nx[h] + e2y * g.ny[h]) < -1e-6) g.cvx[i] = 1; // next edge bends into the wall side
+    }
     g.inL = L + dep + A; g.inR = R - dep - A;
     S.ex = exits; S.bars = []; S.bump = [];
     const half = (g.inR - g.inL) / 2, yMin = top + 6 * roM + 30, yMax = bot - 2.6 * roM;
@@ -254,20 +289,20 @@ const E = {
   newBody(S, p, x, y) {
     const k = p.shape === 'mix' ? SHAPES[Math.floor(rnd() * 4)] : (SHP[p.shape] ? p.shape : 'circle'), d = SHP[k], r = p.ballR, m = r * r / 400;
     return { id: ++S.uid, x, y, r, c: pal(p.palette, rnd()), vx: rr(-90, 90), vy: rr(0, 80), tr: [], shape: k, v: d.v ? d.v.map(([a, b]) => [a * r, b * r]) : null,
+      en: d.en,
       ro: d.ro * r, ri: d.ri * r, a0: d.a0 === undefined ? -Math.PI / 2 : d.a0, ang: rnd() * TAU, w: rr(-3, 3), ca: 1, sa: 0, m, I: d.k * m * (d.ro * r) ** 2,
       bt: S.t, sx: x, sy: y, cx: x, cy: y, ct: 0, still: 0 };
   },
   trySpawn(S, p) {
-    const g = S.g;
-    for (let tries = 0; S.pend > 0 && tries < 4 * S.pend + 8; tries++) {
-      const b = this.newBody(S, p, 0, 0), y0 = g.top + b.ro + 10;
-      b.x = g.inR - g.inL > 2 * b.ro + 12 ? rr(g.inL + b.ro + 6, g.inR - b.ro - 6) : CX; b.y = rr(y0, y0 + 2.5 * g.roM);
+    const g = S.g, ro = g.roM, y0 = g.top + ro + 10;
+    for (let tries = 0; S.pend > 0 && tries < 8; tries++) {
+      const x = g.inR - g.inL > 2 * ro + 12 ? rr(g.inL + ro + 6, g.inR - ro - 6) : CX, y = rr(y0, y0 + 2.5 * ro);
       let ok = true;
-      for (const o of S.balls) if (Math.hypot(o.x - b.x, o.y - b.y) < o.ro + b.ro + 6) { ok = false; break; }
-      if (!ok) { S.uid--; continue; }
-      b.sx = b.cx = b.x; b.sy = b.cy = b.y; b.ca = Math.cos(b.ang); b.sa = Math.sin(b.ang);
+      for (const o of S.balls) if (Math.abs(o.y - y) < o.ro + ro + 112 && Math.hypot(o.x - x, o.y - y) < o.ro + ro + 6 + Math.hypot(o.vx, o.vy) * .04) { ok = false; break; }
+      if (!ok) continue;
+      const b = this.newBody(S, p, x, y); b.ca = Math.cos(b.ang); b.sa = Math.sin(b.ang);
       S.balls.push(b); S.pend--; S.total++;
-      S.rings.push({ x: b.x, y: b.y, t: 0, c: b.c, r: b.ro });
+      S.rings.push({ x, y, t: 0, c: b.c, r: b.ro });
     }
   },
   // point in the free region (ray cast to +x)
@@ -307,7 +342,13 @@ const E = {
         const v = faceHit(b, g.x[i], g.y[i], g.x[j], g.y[j], 0, g.vx[i], 0, g.vx[j], 0, e, mu, g.nx[i], g.ny[i]); if (v > hit) hit = v;
       }
     }
-    for (let k = a; k <= z; k++) for (const i of g.vbands[k]) { const v = vertHit(b, g.x[i], g.y[i], 0, g.vx[i], 0, e, mu); if (v > hit) hit = v; }
+    for (let k = a; k <= z; k++) for (const i of g.vbands[k]) {
+      let v;
+      if (!b.v) v = vertHit(b, g.x[i], g.y[i], 0, g.vx[i], 0, e, mu);
+      else if (g.cvx[i]) { const h = (i + g.nv - 1) % g.nv; v = wedgeHit(b, g.x[i], g.y[i], g.nx[h], g.ny[h], g.nx[i], g.ny[i], g.vx[i], e, mu); }
+      else continue;
+      if (v > hit) hit = v;
+    }
     for (const o of S.bars) {
       if (Math.abs(b.x - o.x) > o.L + b.ro + g.bt || Math.abs(b.y - o.y) > o.L + b.ro + g.bt) continue;
       const c = Math.cos(o.a) * o.L, s = Math.sin(o.a) * o.L, x1 = o.x - c, y1 = o.y - s, x2 = o.x + c, y2 = o.y + s;
@@ -333,12 +374,12 @@ const E = {
     for (const o of S.bars) o.a += o.w * h;
     if (S.pend > 0) this.trySpawn(S, p);
     const geff = water ? Math.max(260, p.grav * .3) : p.grav, drag = water ? 2.2 : .04, e = clamp(water ? p.bounce * .45 : p.bounce, 0, 1.05), mu = .12;
-    let vm = 0, rmin = 1e9;
-    for (const b of S.balls) { const v = Math.hypot(b.vx, b.vy) + b.ro * Math.abs(b.w) * .5; if (v > vm) vm = v; if (b.ri < rmin) rmin = b.ri; }
-    const ns = clamp(Math.ceil((vm + 160) * h / (.4 * rmin)), 1, 10), dt = h / ns, dmp = 1 / (1 + drag * dt);
+    // per-body sub-stepping: each substep moves a body less than 40% of its inner radius (walls can't be skipped)
     let loud = 0, ly = 0;
-    for (let k = 0; k < ns; k++) {
-      for (const b of S.balls) {
+    for (const b of S.balls) {
+      const vm = Math.hypot(b.vx, b.vy) + b.ro * Math.abs(b.w) * .5 + Math.abs(g.A * 1.3);
+      const ns = clamp(Math.ceil((vm + 160) * h / (.4 * b.ri)), 1, 12), dt = h / ns, dmp = 1 / (1 + drag * dt);
+      for (let k = 0; k < ns; k++) {
         let ax = 0, ay = geff;
         if (water) { ax += 230 * Math.sin(b.y / 140 + t * .9 + b.id); ay += 70 * Math.cos(b.x / 110 - t * .7); }
         b.vx = (b.vx + ax * dt) * dmp; b.vy = (b.vy + ay * dt) * dmp; b.w *= water ? 1 - 1.5 * dt : 1 - .2 * dt;
@@ -371,7 +412,7 @@ const E = {
         const X = S.ex[ei], add = Math.max(0, Math.min(X.m, p.maxObj - S.total - S.pend));
         b.dead = true; S.out++; X.cnt++; X.fl = 1; S.multSum += X.m; S.pend += add; born++;
         if (S.parts.length < 700) burst(S, b.x, g.ey, 12, MULTC[X.m] || '#4dff7a', 520, 9, .7);
-        S.labs.push({ x: X.x + rr(-X.hw * .4, X.hw * .4), y: g.ey - 30, t: 0, s: add > 0 ? '+' + add : '✓', c: MULTC[X.m] || '#4dff7a' });
+        if (add > 0) S.labs.push({ x: X.x + rr(-X.hw * .3, X.hw * .3), y: g.ey - 30, t: 0, n: add, c: MULTC[X.m] || '#4dff7a' });
         S.sfx(9 + Math.min(6, X.m + (S.out % 3)), .22);
         continue;
       }
@@ -380,7 +421,7 @@ const E = {
         if (Math.hypot(b.x - b.cx, b.y - b.cy) < .25 * b.r + 1) b.still += b.ct; else b.still = 0;
         b.cx = b.x; b.cy = b.y; b.ct = 0;
         if (b.still >= 1.5) { // nudge a resting / jammed shape loose
-          const kk = water ? .6 : 1; b.vx += rr(-1, 1) * 260 * kk; b.vy -= rr(200, 420) * kk; b.w += rr(-6, 6); b.still = 0; S.kicks++;
+          const kk = water ? .9 : 1; b.vx += rr(-1, 1) * 260 * kk; b.vy -= rr(200, 420) * kk; b.w += rr(-6, 6); b.still = 0; S.kicks++;
         }
       }
     }
@@ -409,7 +450,7 @@ const E = {
   count: (S, p) => `Вылетело: ${S.out} из ${p.maxObj}`,
   draw(c, S, p) {
     const g = S.g, fin = S.fin ? clamp(1 - (S.t - S.fin) / 2, 0, 1) : 0;
-    c.lineJoin = 'round'; c.lineCap = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineCap = 'round';
     if (S.water) {
       c.beginPath(); for (let i = 0; i < g.nv; i++) i ? c.lineTo(g.x[i], Math.min(g.y[i], g.ey + 8)) : c.moveTo(g.x[i], g.y[i]); c.closePath();
       const gr = c.createLinearGradient(0, g.top, 0, g.ey); gr.addColorStop(0, 'rgba(40,150,230,.10)'); gr.addColorStop(1, 'rgba(20,90,200,.28)');
@@ -418,7 +459,9 @@ const E = {
       for (const u of S.bub) { c.beginPath(); c.arc(u.x + Math.sin(u.ph) * 5, u.y, u.r, 0, TAU); c.stroke(); }
     }
     for (const X of S.ex) if (X.fl > 0) {
-      c.globalAlpha = X.fl * .35; c.fillStyle = MULTC[X.m] || '#4dff7a'; c.fillRect(X.x - X.hw, g.ey - 90 * X.fl, X.hw * 2, 90 * X.fl + 8); c.globalAlpha = 1;
+      const hh = 60 + 120 * X.fl, gr = c.createLinearGradient(0, g.ey - hh, 0, g.ey + 6);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, MULTC[X.m] || '#4dff7a');
+      c.globalAlpha = X.fl * .55; c.fillStyle = gr; c.fillRect(X.x - X.hw, g.ey - hh, X.hw * 2, hh + 6); c.globalAlpha = 1;
     }
     // walls
     const wc = fin > 0 ? '#9dffb0' : (S.water ? '#bfe6ff' : '#f4e9b8');
@@ -430,11 +473,11 @@ const E = {
       c.lineTo(g.x[j], g.y[j]);
     }
     c.strokeStyle = wc; c.globalAlpha = .12 + fin * .25; c.lineWidth = 22; c.stroke(); c.globalAlpha = 1; c.lineWidth = 6; c.stroke();
-    // exit pads + multiplier labels
+    // exit pads; the multiplier is shown as pips (one dot per new shape), no text
     for (const X of S.ex) {
-      const col = MULTC[X.m] || '#4dff7a';
+      const col = MULTC[X.m] || '#4dff7a', pr = 10 + X.fl * 5, gap = 32;
       c.fillStyle = col; c.fillRect(X.x - X.hw + 6, g.ey + 2, X.hw * 2 - 12, 10 + X.fl * 8);
-      c.font = `800 ${Math.round(38 + X.fl * 10)}px ${FONT}`; c.fillText('×' + X.m, X.x, g.ey + 50);
+      for (let i = 0; i < X.m; i++) { c.beginPath(); c.arc(X.x + (i - (X.m - 1) / 2) * gap, g.ey + 46, pr, 0, TAU); c.fill(); }
     }
     for (const o of S.bars) {
       const cx = Math.cos(o.a) * o.L, sy = Math.sin(o.a) * o.L;
@@ -458,18 +501,23 @@ const E = {
       c.fillStyle = 'rgba(255,255,255,.45)'; c.beginPath(); c.arc(b.r * .38, 0, b.r * .2, 0, TAU); c.fill();
       c.restore();
     }
+    // "+N" without text: N bright dots rising from the exit
     for (const l of S.labs) {
-      c.globalAlpha = clamp(1.4 - l.t * 1.3, 0, 1); c.fillStyle = l.c; c.font = `800 ${Math.round(46 + 14 * Math.min(1, l.t * 6))}px ${FONT}`;
-      c.fillText(l.s, l.x, l.y);
+      c.globalAlpha = clamp(1.4 - l.t * 1.3, 0, 1); c.fillStyle = l.c;
+      const pr = 7 + 5 * Math.min(1, l.t * 6);
+      for (let i = 0; i < l.n; i++) { c.beginPath(); c.arc(l.x + (i - (l.n - 1) / 2) * pr * 2.6, l.y, pr, 0, TAU); c.fill(); }
     }
     c.globalAlpha = 1;
-    if (S.fin) {
-      const k = clamp((S.t - S.fin) / .35, 0, 1), y = (g.top + g.ey) / 2;
-      c.save(); c.translate(CX, y); c.scale(.6 + .4 * k, .6 + .4 * k); c.globalAlpha = k;
-      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(-360, -95, 720, 190);
-      c.fillStyle = '#9dffb0'; c.font = `800 62px ${FONT}`; c.fillText('ВСЕ ВЫШЛИ!', 0, -28);
-      c.fillStyle = '#fff'; c.font = '700 50px Manrope, system-ui, sans-serif'; c.fillText(`${S.out} фигур`, 0, 44);
-      c.restore(); c.globalAlpha = 1;
+    if (S.fin) { // finale: the shaft fills with a green pulse and rings spread from every exit
+      const k = S.t - S.fin;
+      c.beginPath(); for (let i = 0; i < g.nv; i++) i ? c.lineTo(g.x[i], Math.min(g.y[i], g.ey)) : c.moveTo(g.x[i], g.y[i]); c.closePath();
+      c.globalAlpha = clamp(.3 - k * .12, 0, .3); c.fillStyle = '#4dff7a'; c.fill();
+      c.lineWidth = 6;
+      for (const X of S.ex) for (let j = 0; j < 3; j++) {
+        const q = k - j * .25; if (q < 0 || q > 1.4) continue;
+        c.globalAlpha = clamp(1 - q / 1.4, 0, 1); c.strokeStyle = MULTC[X.m] || '#4dff7a'; c.beginPath(); c.arc(X.x, g.ey, 30 + q * 420, Math.PI, TAU); c.stroke();
+      }
+      c.globalAlpha = 1;
     }
   },
   randomize(card, rng) {
@@ -498,10 +546,10 @@ const BASE = { teeth: 6, depth: 110, spike: 'tri', stagger: false, wallMove: 'st
 Z.register('shaft', E, [
   { id: 'shaft', title: 'Дойдут ли все до выхода?', name: 'Шахта с шипами', desc: 'Фигуры летят между шипами, вылет через выход — две новые сверху.', def: { ...BASE } },
   { id: 'shaftwater', title: 'Сколько их выплывет?', name: 'Подводная шахта', desc: 'Фигуры медленно плавают между круглыми шипами, течение качает их из стороны в сторону.',
-    def: { ...BASE, medium: 'water', spike: 'round', stagger: true, teeth: 5, depth: 120, width: 600, ballR: 20, bounce: .7, grav: 1400, maxObj: 60, start: 2, palette: 'ice' } },
+    def: { ...BASE, medium: 'water', spike: 'round', stagger: true, teeth: 5, depth: 120, width: 600, ballR: 20, bounce: .7, grav: 1400, maxObj: 60, start: 3, palette: 'ice' } },
   { id: 'shaftspin', title: 'Проскочат ли через вертушки?', name: 'Шахта с вертушками', desc: 'Внутри крутятся планки и отбивают фигуры, стены с зубьями медленно сжимаются.',
     def: { ...BASE, obst: 'bars', spike: 'teeth', wallMove: 'breathe', width: 780, depth: 70, teeth: 7, ballR: 15, shape: 'square', maxObj: 120, exitW: 110, palette: 'sunset', grav: 1500 } },
   { id: 'shaftmulti', title: 'Какой выход умножит больше?', name: 'Шахта с тремя выходами', desc: 'Три выхода с разными множителями ×1, ×2, ×3, отбойники внутри и пила по стенам.',
-    def: { ...BASE, exits: 3, exitMode: 'mixed', obst: 'bumpers', spike: 'saw', stagger: true, width: 860, depth: 90, teeth: 6, ballR: 16, shape: 'star', maxObj: 200, exitW: 100, palette: 'candy', bounce: .75 } },
+    def: { ...BASE, exits: 3, exitMode: 'mixed', obst: 'bumpers', spike: 'saw', stagger: true, width: 860, depth: 90, teeth: 6, ballR: 18, start: 3, shape: 'star', maxObj: 200, exitW: 100, palette: 'candy', bounce: .75 } },
 ]);
 })(globalThis.Z);
