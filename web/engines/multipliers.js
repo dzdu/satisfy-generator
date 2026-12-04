@@ -7,13 +7,15 @@
    - plinko: peg board above multiplier bins; a ball landing in a ×N bin returns to the top as N balls. */
 (function (Z) {
 'use strict';
-const { H, CX, TAU, rnd, rr, wrap, clamp, pal, palOpts, pointHit, collideAll, burst, drawParts, trail, drawBall, R_, S_, C_, TRAIL } = Z;
+const { H, CX, TAU, rnd, rr, wrap, clamp, pal, palOpts, pointHit, burst, drawParts, trail, drawBall, R_, S_, C_, TRAIL } = Z;
 
-const JAR = { L: 190, R: 890, T: 1150, B: 1690, c: 56, th: 3 };
-const GATE_COL = { 2: '#4dff8a', 3: '#3fd8ff', 4: '#ff5cf0', 5: '#ffd23f', 1: '#a9a4b4' };
-const gateCol = v => v.a ? '#ffb03a' : (GATE_COL[v.m] || '#ff6a5c');
-const label = v => v.a ? '+' + v.a : '×' + v.m;
+const JAR = { L: 120, R: 960, T: 1150, B: 1690, c: 56, th: 3 };
+/* Gate strength is encoded without any text: colour ramp + width/glow grow with the number of new balls,
+   ×N gates show N big pips in a row (capsule), +N gates show N small pips in a ring (round badge). */
 const extra = v => v.a ? v.a : v.m - 1;
+const label = v => v.a ? '+' + v.a : '×' + v.m; // used only in S.log (tests), never drawn
+const RAMP = ['#a9a4b4', '#4dff8a', '#3fd8ff', '#b77bff', '#ff5cf0', '#ff6a4d', '#ffd23f'];
+const gateCol = v => v.m === 1 ? RAMP[0] : RAMP[clamp(v.a ? Math.ceil(v.a / 2) : v.m - 1, 1, 6)];
 const SY = 770, BY = 640; // spiral centre y, bowls centre y
 
 /* --- reflection off a moving wall (wall velocity wx, wy) --- */
@@ -29,9 +31,9 @@ function halfPlane(b, px, py, nx, ny, t, e) {
   if (d >= 0) return 0; b.x -= d * nx; b.y -= d * ny; return bounceV(b, nx, ny, e, 0, 0);
 }
 /* Jar: hard constraints, a ball can never get out (used by spiral and bowls). Applied only below the rim. */
-function jarHit(b, e) {
+function jarHit(b, e, top) {
   const J = JAR, t = J.th; let hit = 0;
-  if (b.y < J.T - b.r - t) return 0;
+  if (b.y < (top || J.T) - b.r - t) return 0;
   if (b.x < J.L + b.r + t) { b.x = J.L + b.r + t; if (b.vx < 0) { hit = -b.vx; b.vx = -b.vx * e; } }
   if (b.x > J.R - b.r - t) { b.x = J.R - b.r - t; if (b.vx > 0) { hit = b.vx; b.vx = -b.vx * e; } }
   if (b.y > J.B - b.r - t) { b.y = J.B - b.r - t; if (b.vy > 0) { hit = b.vy; b.vy = -b.vy * e; } }
@@ -39,15 +41,47 @@ function jarHit(b, e) {
   hit = Math.max(hit, halfPlane(b, J.L, J.B - J.c, s, -s, t, e), halfPlane(b, J.R, J.B - J.c, -s, -s, t, e));
   return hit;
 }
-function drawJar(c) {
-  const J = JAR;
+function drawJar(c, top) {
+  const J = { ...JAR, T: top || JAR.T };
   c.fillStyle = 'rgba(255,255,255,.035)';
   c.beginPath(); c.moveTo(J.L, J.T); c.lineTo(J.L, J.B - J.c); c.lineTo(J.L + J.c, J.B); c.lineTo(J.R - J.c, J.B); c.lineTo(J.R, J.B - J.c); c.lineTo(J.R, J.T); c.fill();
   c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = J.th * 2; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
   c.strokeStyle = 'rgba(255,255,255,.12)'; c.lineWidth = 2;
-  for (let y = J.B - 100; y > J.T + 40; y -= 100) { c.beginPath(); c.moveTo(J.L + 6, y); c.lineTo(J.L + 34, y); c.moveTo(J.R - 6, y); c.lineTo(J.R - 34, y); c.stroke(); }
+  for (let y = J.B - 100; y > JAR.T + 40; y -= 100) { c.beginPath(); c.moveTo(J.L + 6, y); c.lineTo(J.L + 34, y); c.moveTo(J.R - 6, y); c.lineTo(J.R - 34, y); c.stroke(); }
 }
 function jarCap(r) { const J = JAR, area = (J.R - J.L) * (J.B - J.T) - J.c * J.c; return Math.floor(.72 * area / (2 * Math.sqrt(3) * r * r)); }
+
+/* Allocation-free uniform-grid ball collisions (same response as Z.collideAll, ~5x faster for dense piles).
+   Proposed for core.js as a drop-in replacement of collideAll. */
+let gHead = new Int32Array(0), gNext = new Int32Array(0);
+function collideGrid(B, e) {
+  const n = B.length; if (n < 2) return;
+  let mr = 2; for (let i = 0; i < n; i++) if (B[i].r > mr) mr = B[i].r;
+  const cs = mr * 2 + 1, gx0 = -200, gy0 = -400, gw = Math.ceil(1480 / cs) + 2, gh = Math.ceil(2720 / cs) + 2, nc = gw * gh;
+  if (gHead.length < nc) gHead = new Int32Array(nc);
+  if (gNext.length < n) gNext = new Int32Array(n * 2);
+  gHead.fill(-1, 0, nc);
+  const cell = b => clamp(Math.floor((b.x - gx0) / cs), 0, gw - 1) + clamp(Math.floor((b.y - gy0) / cs), 0, gh - 1) * gw;
+  for (let i = 0; i < n; i++) { const c = cell(B[i]); gNext[i] = gHead[c]; gHead[c] = i; }
+  for (let i = 0; i < n; i++) {
+    const b = B[i], cx = clamp(Math.floor((b.x - gx0) / cs), 0, gw - 1), cy = clamp(Math.floor((b.y - gy0) / cs), 0, gh - 1);
+    for (let oy = -1; oy <= 1; oy++) {
+      const yy = cy + oy; if (yy < 0 || yy >= gh) continue;
+      for (let ox = -1; ox <= 1; ox++) {
+        const xx = cx + ox; if (xx < 0 || xx >= gw) continue;
+        for (let j = gHead[xx + yy * gw]; j >= 0; j = gNext[j]) {
+          if (j <= i) continue;
+          const o = B[j], dx = o.x - b.x, dy = o.y - b.y, mm = b.r + o.r, d2 = dx * dx + dy * dy;
+          if (d2 >= mm * mm || d2 < 1e-12) continue;
+          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (mm - d) / 2;
+          b.x -= nx * ov; b.y -= ny * ov; o.x += nx * ov; o.y += ny * ov;
+          const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny;
+          if (vn < 0) { const j2 = -(1 + e) * vn / 2; b.vx -= j2 * nx; b.vy -= j2 * ny; o.vx += j2 * nx; o.vy += j2 * ny; }
+        }
+      }
+    }
+  }
+}
 
 /* --- multiplier values --- */
 function makeVals(p, n) {
@@ -92,23 +126,31 @@ const E = {
     S.pend += n;
     if (S.log.length < 20000) S.log.push({ before: S.balls.length + S.pend - n, want, n, cap: S.cap, v: label(g.v) });
     g.f = 1;
-    if (S.fl.length < 40 && !(S.t - (g.lf || -9) < .35)) g.lf = S.t, S.fl.push({ x, y, t: 0, s: n > 0 ? label(g.v) : 'MAX', c: gateCol(g.v) });
+    if (S.fl.length < 40 && !(S.t - (g.lf || -9) < .2)) g.lf = S.t, S.fl.push({ x, y, t: 0, k: n > 0 ? Math.min(1.8, 1 + extra(g.v) * .15) : .5, c: gateCol(g.v) });
     if (S.parts.length < 1600) burst(S, x, y, n > 0 ? 10 : 4, gateCol(g.v), 420, 9, .6);
     S.sfx(4 + Math.min(11, g.i * 2 + (g.v.m || 2)), .18);
     if (S.balls.length + S.pend >= S.cap && !S.capped) { S.capped = true; S.flash = 1; S.sfx(15, .3); }
     return n;
   },
-  tag(c, x, y, txt, col, size, pill) {
-    if (pill) {
-      c.font = `800 ${size | 0}px Unbounded, Manrope, system-ui, sans-serif`;
-      const w = c.measureText(txt).width + size * .7, hh = size * 1.25;
-      c.fillStyle = 'rgba(10,8,16,.82)'; c.strokeStyle = col; c.lineWidth = 3;
-      c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - hh / 2, w, hh, hh / 2) : c.rect(x - w / 2, y - hh / 2, w, hh); c.fill(); c.stroke();
-      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(txt, x, y + size * .04); return;
+  /* text-free gate badge; f = flash 0..1, k = size scale */
+  pips(c, x, y, v, f, k) {
+    const col = gateCol(v), ex = extra(v), sc = (k || 1) * (1 + f * .35);
+    c.save(); c.translate(x, y); c.scale(sc, sc);
+    // glow halo grows with strength and flashes on every pass
+    c.globalAlpha = clamp(.1 + ex * .035 + f * .35, 0, .6); c.fillStyle = col;
+    c.beginPath(); c.arc(0, 0, 26 + Math.min(ex, 9) * 3 + f * 14, 0, TAU); c.fill(); c.globalAlpha = 1;
+    c.fillStyle = 'rgba(10,8,16,.88)'; c.strokeStyle = col; c.lineWidth = 3 + Math.min(ex, 6) * .5;
+    if (v.a) {
+      const n = Math.min(v.a, 12), rr_ = 12 + n * .6;
+      c.beginPath(); c.arc(0, 0, rr_ + 9, 0, TAU); c.fill(); c.stroke(); c.fillStyle = col;
+      for (let i = 0; i < n; i++) { const a = i / n * TAU - Math.PI / 2; c.beginPath(); c.arc(Math.cos(a) * rr_, Math.sin(a) * rr_, 3.6, 0, TAU); c.fill(); }
+      c.beginPath(); c.arc(0, 0, 4, 0, TAU); c.fill();
+    } else {
+      const n = Math.min(v.m, 8), sp = 17, w = n * sp + 12, hh = 30;
+      c.beginPath(); c.roundRect ? c.roundRect(-w / 2, -hh / 2, w, hh, hh / 2) : c.rect(-w / 2, -hh / 2, w, hh); c.fill(); c.stroke(); c.fillStyle = col;
+      for (let i = 0; i < n; i++) { c.beginPath(); c.arc((i - (n - 1) / 2) * sp, 0, v.m === 1 ? 5 : 6.5, 0, TAU); c.fill(); }
     }
-    c.font = `800 ${size | 0}px Unbounded, Manrope, system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.lineJoin = 'round'; c.lineWidth = size * .28; c.strokeStyle = 'rgba(8,6,12,.92)'; c.strokeText(txt, x, y);
-    c.fillStyle = col; c.fillText(txt, x, y);
+    c.restore();
   },
 
   /* ================= SPIRAL ================= */
@@ -130,7 +172,7 @@ const E = {
       TX[k] = dx / dl; TY[k] = dy / dl;
     }
     const sp = { n, R0, R1, w, r, L: (K - 1) * ds, ds, K, X, Y, TX, TY, phi: rr(0, TAU), om: -p.spin, smin: r + 2 };
-    S.sp = sp; S.tube = [];
+    S.sp = sp; S.tube = []; S.jt = SY - 360; // spiral jar walls rise along the spiral
     const G = clamp(p.gates | 0, 2, 9), vals = makeVals(p, G);
     S.gates = vals.map((v, i) => ({ i, v, s: sp.L * (.08 + .84 * (G > 1 ? i / (G - 1) : .5)), f: 0 }));
     S.ng = G; S.capLim = jarCap(r);
@@ -182,23 +224,19 @@ const E = {
     }
     if (add) { for (const q of add) T.push(q); T.sort((a, b) => a.s - b.s); this.tube1d(S); }
     this.place(S);
-    while (T.length && T[T.length - 1].s > sp.L) { const b = T.pop(); b.tube = false; b.age = 0; S.sfx(2 + (b.gen % 6), .06); }
+    while (T.length && T[T.length - 1].s > sp.L) { const b = T.pop(); b.tube = false; b.age = 0; b.vy = Math.max(b.vy, -150); S.sfx(2 + (b.gen % 6), .06); }
     // free balls: fell out of the tube into the jar
     const F = S.free || (S.free = []);
     F.length = 0;
-    const vf = Math.min(1700, 190 * sp.r), rim = sp.R1 + sp.w / 2 + 4;
+    const vf = Math.min(1700, 190 * sp.r);
     for (const b of S.balls) {
       if (b.tube) continue; F.push(b);
       b.age += h; b.vy += g * h; capSpeed(b, vf); b.x += b.vx * h; b.y += b.vy * h;
-      if (b.age > .12) { // never fall back into the spiral disc
-        const dx = b.x - CX, dy = b.y - SY, d = Math.hypot(dx, dy);
-        if (d < rim + b.r && d > 1e-6) { b.x = CX + dx / d * (rim + b.r); b.y = SY + dy / d * (rim + b.r); bounceV(b, dx / d, dy / d, p.bounce, 0, 0); }
-      }
-      const hv = jarHit(b, p.bounce);
+      const hv = jarHit(b, p.bounce, S.jt);
       if (hv > 300) S.sfx(1 + ((b.x / 120) | 0), clamp(hv / 12000, .02, .1));
     }
-    if (p.collide && F.length > 1) collideAll(F, p.bounce * .6);
-    for (const b of F) jarHit(b, p.bounce);
+    if (p.collide && F.length > 1) collideGrid(F, p.bounce * .6);
+    for (const b of F) jarHit(b, p.bounce, S.jt);
     for (const gt of S.gates) gt.f = Math.max(0, gt.f - h * 2.5);
   },
   /* 1-D collisions inside the tube: balls can't pass each other, the inner end is closed */
@@ -228,17 +266,19 @@ const E = {
     const a0 = Math.atan2(sp.TY[0], sp.TX[0]); c.beginPath(); c.arc(sp.X[0], sp.Y[0], off, a0 + Math.PI / 2, a0 + Math.PI * 1.5); c.stroke();
     for (const g of S.gates) {
       const k = Math.round(g.s / sp.ds), x = sp.X[k], y = sp.Y[k], nx = -sp.TY[k], ny = sp.TX[k];
-      c.strokeStyle = gateCol(g.v); c.lineWidth = 7 + g.f * 8;
+      const lw = 6 + Math.min(extra(g.v), 9) * 1.6 + g.f * 8;
+      c.strokeStyle = gateCol(g.v); c.globalAlpha = .25 + g.f * .4; c.lineWidth = lw * 2.6;
       c.beginPath(); c.moveTo(x - nx * off, y - ny * off); c.lineTo(x + nx * off, y + ny * off); c.stroke();
+      c.globalAlpha = 1; c.lineWidth = lw; c.stroke();
     }
     c.restore();
     c.fillStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.arc(CX, SY, Math.max(8, sp.R0 - w / 2 - 6), 0, TAU); c.fill();
-    drawJar(c);
+    drawJar(c, S.jt);
     for (const b of S.balls) { trail(c, b); drawBall(c, b, p.glow); }
     const co = Math.cos(sp.phi), si = Math.sin(sp.phi);
     for (const g of S.gates) {
       const k = Math.round(g.s / sp.ds), x = sp.X[k], y = sp.Y[k];
-      this.tag(c, CX + x * co - y * si, SY + x * si + y * co, label(g.v), gateCol(g.v), 34 + g.f * 10, true);
+      this.pips(c, CX + x * co - y * si, SY + x * si + y * co, g.v, g.f, 1.1);
     }
   },
 
@@ -249,7 +289,7 @@ const E = {
     const r = Math.max(4, Math.min(p.ballR, (sp - th) / 2 - 4)), R0 = Rmax - sp * (nb - 1);
     const vals = makeVals(p, nb);
     S.bowls = vals.map((v, i) => {
-      const R = R0 + sp * i, hw = Math.min(.7, Math.asin(Math.min(.95, 1.5 * r / R)) + .03);
+      const R = R0 + sp * i, hw = Math.min(.7, Math.asin(Math.min(.95, 1.8 * r / R)) + .025);
       return { i, v, R, hw, th, rot: 0, w: 0, A: .42, ph: ph0 + i * .75, k: 1 + i * .05, f: 0 };
     });
     S.ng = nb; S.br = r; S.capLim = jarCap(r);
@@ -262,7 +302,8 @@ const E = {
     for (const bw of S.bowls) { const a = bw.k * p.spin * t + bw.ph; bw.rot = on * bw.A * Math.sin(a); bw.w = on * bw.A * bw.k * p.spin * Math.cos(a); }
   },
   region(S, d) { let lv = 0; while (lv < S.bowls.length && d > S.bowls[lv].R) lv++; return lv; },
-  isSolid(bw, a) { return a >= 0 && a <= Math.PI && Math.abs(wrap(a - Math.PI / 2)) >= bw.hw; },
+  /* x = extra hole width for a ball that has been stuck in one bowl for long (guarantees progress) */
+  isSolid(bw, a, x) { return a >= 0 && a <= Math.PI && Math.abs(wrap(a - Math.PI / 2)) >= bw.hw + (x || 0); },
   step_bowls(S, p, h) {
     this.swing(S, p, S.t + h);
     const B = S.bowls, nb = B.length, e = p.bounce, vf = Math.min(1700, 190 * S.br), born = [];
@@ -270,17 +311,19 @@ const E = {
       b.vy += p.grav * h; capSpeed(b, vf); b.x += b.vx * h; b.y += b.vy * h;
       const dx = b.x - CX, dy = b.y - BY, d = Math.hypot(dx, dy) || 1e-6;
       if (b.lv < 0) b.lv = this.region(S, d);
+      if (b.lv !== b.plv) { b.plv = b.lv; b.lt = 0; } else b.lt += h;
+      const hx = Math.min(.35, Math.max(0, b.lt - 6) * .04);
       let hv = 0;
       for (const k of [b.lv, b.lv - 1]) {
         if (k < 0 || k >= nb) continue;
         const bw = B[k], side = k === b.lv ? -1 : 1, ht = bw.th / 2;
-        const a = wrap(Math.atan2(dy, dx) - bw.rot), inHole = Math.abs(wrap(a - Math.PI / 2)) < bw.hw;
+        const a = wrap(Math.atan2(dy, dx) - bw.rot), inHole = Math.abs(wrap(a - Math.PI / 2)) < bw.hw + hx;
         const ux = dx / d, uy = dy / d;
-        if (this.isSolid(bw, a)) {
+        if (this.isSolid(bw, a, hx)) {
           const td = side < 0 ? bw.R - ht - b.r : bw.R + ht + b.r;
           if (side < 0 ? d > td : d < td) { b.x = CX + ux * td; b.y = BY + uy * td; hv = Math.max(hv, bounceV(b, side * ux, side * uy, e, -bw.w * td * uy, bw.w * td * ux)); }
         } else {
-          for (const ea of [0, Math.PI, Math.PI / 2 - bw.hw, Math.PI / 2 + bw.hw]) {
+          for (const ea of [0, Math.PI, Math.PI / 2 - bw.hw - hx, Math.PI / 2 + bw.hw + hx]) {
             const wa = ea + bw.rot;
             if (pointHit(b, CX + Math.cos(wa) * bw.R, BY + Math.sin(wa) * bw.R, ht, e)) hv = Math.max(hv, 200);
           }
@@ -306,14 +349,14 @@ const E = {
       if (bw && dq < bw.R + bw.th / 2 + q.r) { const td = bw.R + bw.th / 2 + q.r + .5; q.x = CX + (q.x - CX) / dq * td; q.y = BY + (q.y - BY) / dq * td; }
     }
     S.pend = 0;
-    if (p.collide) collideAll(S.balls, e * .6);
+    if (p.collide) collideGrid(S.balls, e * .6);
     // re-assert walls after collision pushes (side is known from lv, so nothing can tunnel)
     for (const b of S.balls) {
       const dx = b.x - CX, dy = b.y - BY, d = Math.hypot(dx, dy) || 1e-6;
       for (const k of [b.lv, b.lv - 1]) {
         if (k < 0 || k >= nb) continue;
         const bw = B[k], ht = bw.th / 2;
-        if (!this.isSolid(bw, wrap(Math.atan2(dy, dx) - bw.rot))) continue;
+        if (!this.isSolid(bw, wrap(Math.atan2(dy, dx) - bw.rot), Math.min(.35, Math.max(0, b.lt - 6) * .04))) continue;
         const td = k === b.lv ? Math.min(d, bw.R - ht - b.r) : Math.max(d, bw.R + ht + b.r);
         b.x = CX + dx / d * td; b.y = BY + dy / d * td;
       }
@@ -331,10 +374,15 @@ const E = {
         c.strokeStyle = col; c.lineWidth = bw.th; c.beginPath(); c.arc(CX, BY, bw.R, f, t); c.stroke();
       }
     });
+    S.bowls.forEach(bw => {
+      const col = gateCol(bw.v), m = .07 + Math.min(extra(bw.v), 9) * .012, hc = bw.rot + Math.PI / 2;
+      c.strokeStyle = col; c.lineWidth = bw.th + 4 + bw.f * 6;
+      for (const s of [-1, 1]) { const a0 = hc + s * bw.hw; c.beginPath(); c.arc(CX, BY, bw.R, Math.min(a0, a0 + s * m), Math.max(a0, a0 + s * m)); c.stroke(); }
+    });
     for (const b of S.balls) { trail(c, b); drawBall(c, b, p.glow); }
     S.bowls.forEach((bw, i) => {
       const nxt = S.bowls[i + 1], rad = nxt ? (bw.R + nxt.R) / 2 : bw.R + 40, a = bw.rot + Math.PI / 2;
-      this.tag(c, CX + Math.cos(a) * rad, BY + Math.sin(a) * rad, label(bw.v), gateCol(bw.v), 32 + bw.f * 10, true);
+      this.pips(c, CX + Math.cos(a) * rad, BY + Math.sin(a) * rad, bw.v, bw.f, .9);
     });
   },
 
@@ -365,7 +413,7 @@ const E = {
   /* queue a ball at the spout; it is released at S.rel (one ball every ~45 ms) */
   drop(S, b) {
     const pl = S.pl; S.qn = (S.qn || 0) + 1; S.rel = Math.max(S.rel || 0, S.t) + clamp(.6 / (S.qn + 8), .012, .05);
-    b.wait = S.rel; b.x = CX + rr(-pl.dx * .4, pl.dx * .4); b.y = pl.top - 80; b.vx = rr(-50, 50); b.vy = 0; b.bin = -1; b.tr.length = 0; b.still = 0;
+    b.wait = S.rel; b.x = CX + rr(-pl.dx * 1.3, pl.dx * 1.3); b.y = pl.top - 80; b.vx = rr(-50, 50); b.vy = 0; b.bin = -1; b.tr.length = 0; b.still = 0;
   },
   step_plinko(S, p, h) {
     const pl = S.pl, e = p.bounce, vf = Math.min(1700, 190 * pl.r);
@@ -402,7 +450,7 @@ const E = {
       for (let j = 0; j < n; j++) this.drop(S, this.mk(S, p, 0, 0, b.r, b.gen));
     }
     S.pend = 0;
-    if (p.collide) collideAll(act, e * .6);
+    if (p.collide) collideGrid(act, e * .6);
     for (const b of act) this.plinkoWalls(S, b, e);
     for (const bn of S.bins) bn.f = Math.max(0, bn.f - h * 2.5);
   },
@@ -435,17 +483,17 @@ const E = {
     for (const row of S.pegRows) for (const x of row.xs) { c.beginPath(); c.arc(x + row.off, row.y, pl.pegR, 0, TAU); c.fill(); }
     const q = S.balls.reduce((n, b) => n + (b.wait > S.t ? 1 : 0), 0);
     c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.roundRect ? c.roundRect(CX - 70, pl.top - 128, 140, 34, 17) : c.rect(CX - 70, pl.top - 128, 140, 34); c.fill();
-    if (q) this.tag(c, CX, pl.top - 111, '+' + q, '#ffffff', 32);
+    if (q) { c.fillStyle = '#fff'; c.globalAlpha = clamp(q / 40, .15, .7); c.beginPath(); c.roundRect ? c.roundRect(CX - 70, pl.top - 128, 140, 34, 17) : c.rect(CX - 70, pl.top - 128, 140, 34); c.fill(); c.globalAlpha = 1; }
     for (const b of S.balls) { if (b.wait > S.t) continue; trail(c, b); drawBall(c, b, p.glow); }
-    S.bins.forEach((bn, i) => this.tag(c, pl.L + (i + .5) * pl.bw, pl.binT + 40, label(bn.v), gateCol(bn.v), Math.min(34, pl.bw * .3) + bn.f * 8, true));
+    S.bins.forEach((bn, i) => this.pips(c, pl.L + (i + .5) * pl.bw, pl.binT + 40, bn.v, bn.f, Math.min(1, (pl.bw - 14) / ((bn.v.a ? 60 : Math.min(bn.v.m, 8) * 17 + 12) + 8))));
   },
 
   /* ================= common ================= */
   step(S, p, h) {
     this['step_' + S.lay](S, p, h); S.pend = 0;
     for (const f of S.fl) f.t += h;
-    if (S.fl.length && S.fl[0].t > 1.1) S.fl = S.fl.filter(f => f.t < 1.1);
-    S.flash = Math.max(0, S.flash - h * .6);
+    if (S.fl.length && S.fl[0].t > .7) S.fl = S.fl.filter(f => f.t < .7);
+    S.flash = Math.max(0, S.flash - h * 1.2);
     if (this.settled(S)) S.endT += h; else S.endT = 0;
   },
   settled(S) {
@@ -458,9 +506,14 @@ const E = {
   draw(c, S, p) {
     this['draw_' + S.lay](c, S, p);
     drawParts(c, S);
-    for (const f of S.fl) { c.globalAlpha = clamp(1.4 - f.t * 1.3, 0, 1); this.tag(c, f.x, f.y - 30 - f.t * 110, f.s, f.c, 40 + f.t * 14); }
+    // shockwave rings where a gate fired (no text)
+    for (const f of S.fl) { c.globalAlpha = clamp(1 - f.t / .7, 0, 1) * .8; c.strokeStyle = f.c; c.lineWidth = 5 * f.k; c.beginPath(); c.arc(f.x, f.y, (14 + f.t * 120) * f.k, 0, TAU); c.stroke(); }
     c.globalAlpha = 1;
-    if (S.flash > 0) { c.globalAlpha = clamp(S.flash * 1.5, 0, 1); this.tag(c, CX, 1050, 'МАКСИМУМ!', '#ffffff', 74); c.globalAlpha = 1; }
+    // cap reached: one big white ring + brief flash
+    if (S.flash > 0) {
+      const t = 1 - S.flash; c.globalAlpha = S.flash * .05; c.fillStyle = '#fff'; c.fillRect(0, 0, 1080, H);
+      c.globalAlpha = S.flash; c.strokeStyle = '#fff'; c.lineWidth = 10; c.beginPath(); c.arc(CX, 1000, 60 + t * 700, 0, TAU); c.stroke(); c.globalAlpha = 1;
+    }
   },
   randomize(card, R) {
     const pick = a => a[(R() * a.length) | 0], rg = (a, b, s) => +(Math.round((a + R() * (b - a)) / s) * s).toFixed(2);
@@ -474,7 +527,7 @@ const E = {
       o.gates = rg(3, 6, 1); o.start = rg(1, 5, 1); o.tubeW = rg(36, 64, 1); o.ballR = rg(7, 13, 1);
       o.spin = rg(.7, 2, .05); o.grav = rg(900, 2200, 10); o.maxBalls = rg(150, 450, 10);
     } else {
-      o.gates = pick([5, 6, 7, 7, 8, 9]); o.turns = rg(6, 12, 1); o.start = rg(2, 8, 1); o.ballR = rg(6, 11, 1);
+      o.gates = pick([5, 6, 7, 7, 8, 9]); o.turns = rg(6, 12, 1); o.start = rg(4, 8, 1); o.ballR = rg(6, 11, 1);
       o.spin = R() < .4 ? 0 : rg(.4, 1.6, .05); o.grav = rg(900, 2200, 10); o.maxBalls = rg(150, 500, 10);
       if (o.values === 'x2' || o.values === 'plus') o.values = 'x23';
     }
