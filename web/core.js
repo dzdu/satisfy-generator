@@ -60,25 +60,37 @@ function arcHit(b, cx, cy, R, th, rot, gaps, e) {
   b.x = cx + ux * td; b.y = cy + uy * td;
   return reflect(b, inside ? -ux : ux, inside ? -uy : uy, e);
 }
+/* Allocation-free uniform-grid ball collisions (typed-array linked lists). */
+let gHead = new Int32Array(0), gNext = new Int32Array(0);
 function collideAll(B, e) {
-  let mr = 4; for (const b of B) if (b.r > mr) mr = b.r;
-  const cs = mr * 2 + 1, m = new Map(), key = (x, y) => (x + 512) * 4096 + (y + 512);
-  for (let i = 0; i < B.length; i++) { const b = B[i], k = key(Math.floor(b.x / cs), Math.floor(b.y / cs)); let a = m.get(k); if (!a) m.set(k, a = []); a.push(i); }
-  for (let i = 0; i < B.length; i++) {
-    const b = B[i], gx = Math.floor(b.x / cs), gy = Math.floor(b.y / cs);
-    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-      const a = m.get(key(gx + ox, gy + oy)); if (!a) continue;
-      for (const j of a) {
-        if (j <= i) continue; const o = B[j], dx = o.x - b.x, dy = o.y - b.y, d = Math.hypot(dx, dy), mm = b.r + o.r;
-        if (d >= mm || d < 1e-6) continue;
-        const nx = dx / d, ny = dy / d, ov = (mm - d) / 2;
-        b.x -= nx * ov; b.y -= ny * ov; o.x += nx * ov; o.y += ny * ov;
-        const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny;
-        if (vn < 0) { const j2 = -(1 + e) * vn / 2; b.vx -= j2 * nx; b.vy -= j2 * ny; o.vx += j2 * nx; o.vy += j2 * ny; }
+  const n = B.length; if (n < 2) return;
+  let mr = 2; for (let i = 0; i < n; i++) if (B[i].r > mr) mr = B[i].r;
+  const cs = mr * 2 + 1, gx0 = -200, gy0 = -400, gw = Math.ceil(1480 / cs) + 2, gh = Math.ceil(2720 / cs) + 2, nc = gw * gh;
+  if (gHead.length < nc) gHead = new Int32Array(nc);
+  if (gNext.length < n) gNext = new Int32Array(n * 2);
+  gHead.fill(-1, 0, nc);
+  const cell = b => clamp(Math.floor((b.x - gx0) / cs), 0, gw - 1) + clamp(Math.floor((b.y - gy0) / cs), 0, gh - 1) * gw;
+  for (let i = 0; i < n; i++) { const c = cell(B[i]); gNext[i] = gHead[c]; gHead[c] = i; }
+  for (let i = 0; i < n; i++) {
+    const b = B[i], cx = clamp(Math.floor((b.x - gx0) / cs), 0, gw - 1), cy = clamp(Math.floor((b.y - gy0) / cs), 0, gh - 1);
+    for (let oy = -1; oy <= 1; oy++) {
+      const yy = cy + oy; if (yy < 0 || yy >= gh) continue;
+      for (let ox = -1; ox <= 1; ox++) {
+        const xx = cx + ox; if (xx < 0 || xx >= gw) continue;
+        for (let j = gHead[xx + yy * gw]; j >= 0; j = gNext[j]) {
+          if (j <= i) continue;
+          const o = B[j], dx = o.x - b.x, dy = o.y - b.y, mm = b.r + o.r, d2 = dx * dx + dy * dy;
+          if (d2 >= mm * mm || d2 < 1e-12) continue;
+          const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (mm - d) / 2;
+          b.x -= nx * ov; b.y -= ny * ov; o.x += nx * ov; o.y += ny * ov;
+          const vn = (o.vx - b.vx) * nx + (o.vy - b.vy) * ny;
+          if (vn < 0) { const j2 = -(1 + e) * vn / 2; b.vx -= j2 * nx; b.vy -= j2 * ny; o.vx += j2 * nx; o.vy += j2 * ny; }
+        }
       }
     }
   }
 }
+
 function ball(x, y, r, c, sp) { const a = rnd() * TAU; return { x, y, r, c, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, tr: [] }; }
 
 /* ===== Particles & drawing helpers ===== */

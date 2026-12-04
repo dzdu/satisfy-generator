@@ -308,7 +308,7 @@ E.randomize = (card, rng) => {
     p.stack = card.id === 'lasersabsorb' ? 'kill' : card.id === 'lasersloot' ? 'pickup' : pick(['wall', 'wall', 'hit', 'time', 'pickup']);
     p.beams0 = p.stack === 'kill' ? R(2, 4) : R(1, 2); p.cap = R(12, 24);
     p.every = { wall: R(1, 2), hit: R(1, 3), time: R(2, 4), pickup: R(1, 3), kill: 1 }[p.stack];
-    p.dps = Math.max(2, Math.round(d.dps * (p.pierce === d.pierce ? 1 : p.pierce ? .75 : 1.3) * R(.85, 1.15, .05)));
+    p.dps = Math.max(2, Math.round(d.dps * (p.pierce === d.pierce ? 1 : p.pierce ? .75 : 1.3) * R(.7, 1.05, .05)));
     p.esc = R(.7, 1.5, .1);
   }
   p.trail = pick(['0', '0', '10']);
