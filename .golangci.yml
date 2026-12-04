@@ -1,0 +1,49 @@
+version: "2"
+run:
+  timeout: 5m
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - errorlint
+    - funlen
+    - gocognit
+    - gocritic
+    - gocyclo
+    - gosec
+    - misspell
+    - nakedret
+    - noctx
+    - nolintlint
+    - revive
+    - unconvert
+    - unparam
+    - wrapcheck
+  settings:
+    funlen:
+      lines: 70
+      statements: 40
+    gocyclo:
+      min-complexity: 12
+    gocognit:
+      min-complexity: 15
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    wrapcheck:
+      ignore-sigs:
+        - .Errorf(
+        - errors.New(
+        - (*net/http.Server).Shutdown(
+        - (*net/http.Server).ListenAndServe(
+        - io/fs.Sub(
+      ignore-package-globs:
+        - github.com/dzdu/satisfy-generator/*
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [funlen, wrapcheck, gosec, noctx]
+formatters:
+  enable:
+    - gofmt
+    - goimports
