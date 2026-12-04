@@ -45,3 +45,14 @@ docker compose up -d --build
 
 За nginx/Caddy проксируйте всё на `:8080`. Для конвертации поднимите лимит тела запроса
 (`client_max_body_size 300m;`).
+
+## Лицензия / License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). Код открыт: его можно читать, запускать, изменять
+и распространять для **некоммерческих** целей (личные проекты, учёба, исследования, некоммерческие
+организации). Коммерческое использование — только с письменного разрешения автора.
+
+The source is available under [PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, modify and share
+for any **noncommercial** purpose. Commercial use requires a separate license from the author.
+
+Required Notice: Copyright (c) 2026 dzdu (https://github.com/dzdu/satisfy-generator)

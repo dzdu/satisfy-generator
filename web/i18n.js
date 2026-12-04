@@ -39,6 +39,7 @@ Object.assign(Z.I18N_EN, {
   'Запись… {s} с': 'Recording… {s} s', ' из {len}': ' of {len}',
   'Ссылка скопирована: {url}': 'Link copied: {url}', 'Ссылка: {url}': 'Link: {url}', 'Не удалось сохранить пресет: {msg}': 'Could not save the preset: {msg}',
   'Конвертирую в MP4…': 'Converting to MP4…', 'MP4 готов: {mb} МБ.': 'MP4 ready: {mb} MB.', 'Конвертация не удалась: {msg}': 'Conversion failed: {msg}',
+  'Лицензия:': 'License:',
   'Пресет загружен.': 'Preset loaded.', 'Пресет не найден.': 'Preset not found.',
   'Скорость симуляции': 'Simulation speed', 'Свой заголовок (по умолчанию без надписей)': 'Custom title (no text by default)',
   'Счётчик внизу': 'Counter at the bottom', 'Звук': 'Sound', 'Автоперезапуск': 'Auto-restart', 'Фон': 'Background',
