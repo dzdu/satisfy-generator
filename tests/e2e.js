@@ -1,0 +1,71 @@
+// End-to-end check in a real browser: serves web/ on a free port, opens a few scenes, switches language,
+// presses the main buttons and fails on any page error, failed request or blank canvas.
+// Run: node tests/e2e.js   (needs Chromium: npx playwright install chromium)
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const root = path.join(import.meta.dirname, '..', 'web');
+const types = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+const server = http.createServer((req, res) => {
+  const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = path.join(root, rel === '/' ? 'index.html' : rel);
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+const errors = [];
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1300, height: 1000 } });
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
+page.on('response', (r) => r.status() >= 400 && !r.url().includes('/api/') && errors.push(`${r.status()} ${r.url()}`));
+
+const blank = () =>
+  page.evaluate(() => {
+    const c = document.getElementById('cv');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set();
+    for (let i = 0; i < d.length; i += 4 * 997) seen.add(d[i] * 65536 + d[i + 1] * 256 + d[i + 2]);
+    return seen.size < 3;
+  });
+
+let fail = 0;
+const check = (ok, msg) => {
+  if (!ok) {
+    fail++;
+    console.log('FAIL', msg);
+  }
+};
+for (const id of ['escape', 'glass', 'smash', 'sandhour', 'maze']) {
+  await page.goto(`${base}/#${id}`);
+  await page.waitForTimeout(1500);
+  check(!(await blank()), `${id}: canvas is blank`);
+}
+await page.click('#bRand');
+await page.click('#bNew');
+await page.click('#bPause');
+await page.click('#bPause');
+await page.click('.lang .mode[data-lang="ru"]');
+check(/[А-Яа-я]/.test(await page.title()), 'title not translated to Russian');
+await page.click('.lang .mode[data-lang="en"]');
+check(!/[А-Яа-я]/.test(await page.locator('body').innerText()), 'Russian text left after switching back to English');
+await page.waitForTimeout(500);
+check(errors.length === 0, `page errors: ${JSON.stringify(errors)}`);
+await browser.close();
+server.close();
+console.log(fail ? `${fail} e2e failures` : 'e2e OK');
+process.exit(fail ? 1 : 0);

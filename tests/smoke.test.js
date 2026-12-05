@@ -1,8 +1,13 @@
 // Generic invariants for every card: no NaN, objects stay on screen-ish, counters are strings, randomize() is sane.
 // Run: node tests/smoke.test.js
-const Z = require('./harness');
+import Z from './harness.js';
 let fail = 0;
-const check = (ok, msg) => { if (!ok) { fail++; console.log('FAIL', msg); } };
+const check = (ok, msg) => {
+  if (!ok) {
+    fail++;
+    console.log('FAIL', msg);
+  }
+};
 for (const card of Z.CARDS) {
   const eng = Z.ENG[card.eng];
   const sets = [{ ...card.def }];
@@ -10,7 +15,7 @@ for (const card of Z.CARDS) {
   sets.forEach((p, k) => {
     for (const seed of [1, 2, 3]) {
       let bad = null;
-      const S = Z.run(card.id, p, seed, 20, S => {
+      const S = Z.run(card.id, p, seed, 20, (S) => {
         if (bad) return;
         for (const b of S.balls) if (!Number.isFinite(b.x + b.y + b.vx + b.vy)) bad = 'NaN ball';
         if (S.balls.length > 3000) bad = 'too many balls ' + S.balls.length;

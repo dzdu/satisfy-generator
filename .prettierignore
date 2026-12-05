@@ -1,0 +1,6 @@
+node_modules/
+data/
+.shots/
+package-lock.json
+*.md
+web/index.html

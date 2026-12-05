@@ -1,0 +1,41 @@
+/* Russian translations for the grow scenes, keyed by the English source string. */
+export default {
+  'Grow: Blast': 'Рост: взрыв',
+  'Balls grow until they fill the circle, then everything collapses to a point and explodes.':
+    'Шары растут, пока не займут весь круг. Пространство схлопывается в точку — и всё разлетается.',
+  'They grow until they explode': 'Шары растут, пока не взорвутся',
+  'Grow: Heart': 'Рост: сердце',
+  "Balls appear one by one and grow inside a heart, changing color with size. When it's full, the heart pops like a bubble.":
+    'Шарики появляются по одному и растут внутри сердца, цвет меняется с размером. Когда места не остаётся — сердце лопается, как пузырь.',
+  'The heart fills to the brim': 'Сердце наполняется до краёв',
+  'Grow: Glass': 'Рост: стекло',
+  'A hexagonal flask with accelerating growth. At peak pressure the glass shatters.':
+    'Шестиугольная колба, рост с ускорением. На пике давления стекло разлетается вдребезги.',
+  "The glass won't hold": 'Стекло не выдержит',
+  'Grow: Pulse': 'Рост: пульс',
+  'A square where color means size. Balls grow in heartbeat pulses, then the box opens and everything spills out.':
+    'Квадрат, цвет — это размер. Шары растут толчками, как сердцебиение, а в конце коробка раскрывается и всё высыпается.',
+  'Growing to the beat': 'Растут в такт',
+  'Ball color|3': 'Цвет шаров',
+  Shape: 'Форма',
+  'Ball count': 'Шаров',
+  Spawn: 'Появление',
+  'All at once': 'Все сразу',
+  'One by one': 'По одному',
+  Sizes: 'Размеры',
+  Mixed: 'Разные',
+  'By color': 'По цвету',
+  Steady: 'Равномерный',
+  Accelerating: 'С ускорением',
+  Pulsing: 'Пульсами',
+  'Fill time, s': 'Время заполнения, с',
+  'Fill density': 'Плотность заполнения',
+  'Ball speed': 'Скорость шаров',
+  'Tension before blast, s': 'Напряжение перед взрывом, с',
+  'Collapse and explode': 'Схлопывание и взрыв',
+  'Shattering glass': 'Стекло вдребезги',
+  'Bubble pop': 'Лопается пузырь',
+  'Opens, everything falls': 'Раскрывается, всё падает',
+  'By size': 'По размеру',
+  'Fill indicator on outline': 'Индикатор заполнения по контуру',
+};

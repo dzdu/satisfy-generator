@@ -1,0 +1,6 @@
+# DL3018 (pin apk package versions): Alpine removes old package versions from its mirrors, so exact pins break
+# rebuilds. The base image tag is pinned instead, and `apk upgrade` plus the Trivy image scan in CI keep packages
+# patched.
+ignored:
+  - DL3018
+failure-threshold: info

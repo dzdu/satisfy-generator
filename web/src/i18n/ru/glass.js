@@ -1,0 +1,41 @@
+/* Russian translations for the glass scenes, keyed by the English source string. */
+export default {
+  'Lime|2': 'Салатовый',
+  'Glass: Half': 'Стекло: половина',
+  'One ball launches from the side. An xN coin turns it into N balls; the right half is behind glass that they chip away to reach the big multipliers.':
+    'Один шарик вылетает сбоку. Монета xN превращает его в N шариков, а правая половина арены закрыта стеклом — шарики откалывают куски и добираются до крупных множителей.',
+  'Break the glass, x7 is behind it': 'Разбей стекло — там x7',
+  'Glass: Floor': 'Стекло: дно',
+  'A side cannon fires one ball. Multipliers clone it, and the biggest ones sit under a glass floor that gets chipped away bit by bit.':
+    'Пушка сбоку стреляет одним шариком. Множители размножают шарики, а самые крупные лежат под стеклом на дне — его выкалывают по кусочку.',
+  'The glass floor': 'Стеклянное дно',
+  'Glass: Ring': 'Стекло: кольцо',
+  'One shot from the side, spinning half-rings and a glass ring around the center. Each xN coin releases N balls; the biggest multiplier waits inside.':
+    'Один выстрел сбоку, полукольца вращаются, середину опоясывает стеклянное кольцо. Каждая монета xN выпускает N шариков, внутри — самый большой множитель.',
+  'The glass ring': 'Кольцо из стекла',
+  'Glass: Core': 'Стекло: ядро',
+  'One ball launches from the side and xN coins multiply it. The center is a glass disc with the biggest multiplier inside.':
+    'Один шарик вылетает сбоку, монеты xN размножают его. Центр арены — стеклянный диск с самым крупным множителем внутри.',
+  'The glass core': 'Стеклянное ядро',
+  'Glass position': 'Где стекло',
+  'Right half': 'Правая половина',
+  Bottom: 'Низ',
+  Ring: 'Кольцо',
+  Center: 'Центр',
+  'Half-ring sway': 'Качание полуколец',
+  'Half-ring rotation': 'Вращение полуколец',
+  'Multiplier coins': 'Монет-множителей',
+  Cannon: 'Пушка',
+  'Multiplier exit speed': 'Скорость вылета из множителя',
+  'Shard size, % of glass': 'Размер осколка, % стекла',
+  'Hits per chip': 'Ударов на один откол',
+  Yellow: 'Жёлтые',
+  Green: 'Зелёные',
+  Pink: 'Розовые',
+  'Pink|2': 'Розовый',
+  Blue: 'Синие',
+  'Arena color': 'Цвет арены',
+  Turquoise: 'Бирюзовый',
+  Purple: 'Фиолетовый',
+  Gold: 'Золотой',
+};

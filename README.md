@@ -15,18 +15,52 @@ Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose 
 
 ## Architecture
 
-    main.go             Go server (stdlib only): static files + API
-    web/                Frontend, embedded into the binary via go:embed
-      index.html
-      style.css
-      core.js           shared physics, collisions, rendering, simulation loop
-      engines/*.js      one file per mode
-      i18n.js           translation helper (English is the source language)
-      i18n-ru.js        Russian translations
-      app.js            UI, recording, presets
-    tests/              headless tests (Node) + browser screenshots (Playwright)
+    main.go                 entry point: config, graceful shutdown
+    internal/
+      config/               environment variables
+      httpserver/           routes, handlers, middleware (security headers, rate limits)
+      presets/              shareable presets on disk (os.Root, path-confined)
+      convert/              WebM -> MP4 via ffmpeg
+      ratelimit/            per-client token bucket
+    web/                    frontend (plain ES modules, no build step), embedded via go:embed
+      index.html, style.css
+      src/core/             math, seeded RNG, physics, particles, drawing, fixed-step simulation loop
+      src/engines/<mode>/   one folder per mode: params, setup, step, draw, randomize, helpers
+      src/i18n/             translation helper (English is the source) + Russian dictionaries
+      src/app/              UI, player, audio, recording, presets, sharing; main.js is the entry point
+    tests/                  headless physics tests (Node), golden fingerprints, browser e2e (Playwright)
 
-Tests: `node tests/smoke.test.js`, `node tests/i18n.test.js`, `node tests/<mode>.test.js`.
+## Development
+
+    npm ci
+    npm run lint            # ESLint + Prettier
+    npm test                # all tests/*.test.js (invariants per mode, i18n, golden fingerprints)
+    node tests/e2e.js       # browser check (npx playwright install chromium)
+    go test ./internal/... . && golangci-lint run
+
+`tests/golden/scenes.json` fingerprints every scene. If you change physics on purpose, refresh it with
+`node tests/golden.test.js write` and mention it in the PR.
+
+CI (`.github/workflows/ci.yml`) runs on every pull request; the single required check **CI passed** is green only
+when all jobs pass:
+
+| Job | What it checks |
+|---|---|
+| JS lint + tests | ESLint, Prettier, physics invariants per mode, i18n, golden fingerprints |
+| Browser e2e | real Chromium: scenes render, buttons work, EN/RU switch |
+| Go | gofmt, vet, tests with the race detector, golangci-lint |
+| CodeQL | static security analysis of Go, JavaScript and the workflows; errors and high-severity findings fail |
+| Trivy (repository) | vulnerabilities, secrets, misconfigurations |
+| Checkov | Dockerfile and GitHub Actions policies |
+| Hadolint | Dockerfile best practices |
+| Container image | build; Trivy image scan (fixable HIGH/CRITICAL fail); runs as uid 10001, no setuid files; healthy in a read-only container without capabilities; API smoke test incl. path traversal |
+
+### Releases
+
+Every merge to `main` that passes CI is released automatically: tag `vX.Y.Z`, a GitHub release with notes and the
+image `ghcr.io/dzdu/satisfy-generator:X.Y.Z` (plus `latest`). `VERSION` holds the current line: the first release
+uses it as is (0.1.0), later ones bump the patch (0.1.1, 0.1.2, ...). Edit `VERSION` to start a new line (0.2.0).
+The running version is shown in `/api/health`.
 
 ## API
 
@@ -87,12 +121,18 @@ Copyright 2026 dzdu
 ## Устройство
 
 ```
-main.go        Go-сервер (только stdlib): статика + API
-web/           фронтенд, вшивается в бинарник через go:embed
-  index.html
-  style.css
-  app.js       движок физики, сцены, UI, запись
+main.go                точка входа: конфиг, корректная остановка
+internal/              Go-пакеты: config, httpserver, presets, convert, ratelimit
+web/                   фронтенд (ES-модули без сборки), вшивается в бинарник через go:embed
+  src/core/            математика, RNG с сидом, физика, отрисовка, цикл симуляции
+  src/engines/<режим>/ папка на режим: params, setup, step, draw, randomize, helpers
+  src/i18n/            переводы (исходный язык английский) + русские словари
+  src/app/             интерфейс, плеер, звук, запись, пресеты; точка входа main.js
+tests/                 тесты физики (Node), эталонные отпечатки, e2e в браузере
 ```
+
+Проверки: `npm run lint`, `npm test`, `node tests/e2e.js`, `go test ./internal/... .`, `golangci-lint run`.
+CI гоняет их на каждый pull request вместе с Trivy, Checkov и сборкой Docker-образа.
 
 API:
 
