@@ -6,6 +6,7 @@ import { status } from './dom.js';
 import { player } from './player.js';
 import { GPARAMS, cleanValues, params, save, state } from './state.js';
 import { buildGlobals, select } from './ui.js';
+import { track } from './telemetry.js';
 
 const INLINE_MAX = 8000;
 const ID_RE = /^[a-z0-9]{6,16}$/;
@@ -19,6 +20,7 @@ const b64d = (s) =>
   new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
 
 export async function share() {
+  track('share', { scene: state.cur });
   const body = { scene: state.cur, params: params(state.cur), global: state.G, seed: player.seed };
   const base = `${location.origin}${location.pathname}`;
   let url;

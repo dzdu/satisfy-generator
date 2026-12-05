@@ -73,6 +73,34 @@ await page.goto(`${base}/`);
 await page.waitForTimeout(800);
 check((await page.evaluate(() => ({}).polluted)) === undefined, 'Object.prototype polluted from localStorage');
 check(!(await blank()), 'canvas blank after loading hostile storage');
+// telemetry: no cookies, no storage, no session id, query strings stripped
+const sent = [];
+await page.route('**/faro-collector-*/**', (route) => {
+  sent.push(route.request().postData() || '');
+  route.fulfill({ status: 202, body: '' });
+});
+await page.goto(`${base}/?s=PRIVATE#escape`);
+await page.evaluate(() => sessionStorage.clear());
+const storageBefore = await page.evaluate(() => Object.keys(localStorage).sort().join());
+check(
+  await page.evaluate(() => import('/src/app/telemetry.js').then((m) => m.initTelemetry('test'))),
+  'telemetry init failed',
+);
+await page.click('#bRand');
+await page.waitForTimeout(3000);
+const payload = sent.join('\n');
+check(sent.length > 0 && payload.includes('"randomize"'), 'telemetry events were not sent');
+check(!payload.includes('PRIVATE'), 'query string leaked into telemetry');
+check(!/"session"\s*:|"user"\s*:/.test(payload), 'telemetry carries a session or user id');
+const storage = await page.evaluate(() => ({
+  cookie: document.cookie,
+  session: sessionStorage.length,
+  local: Object.keys(localStorage).sort().join(),
+}));
+check(
+  storage.cookie === '' && storage.session === 0 && storage.local === storageBefore,
+  `telemetry wrote storage: ${JSON.stringify(storage)}`,
+);
 await page.waitForTimeout(500);
 check(errors.length === 0, `page errors: ${JSON.stringify(errors)}`);
 await browser.close();

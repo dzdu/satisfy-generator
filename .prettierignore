@@ -4,3 +4,4 @@ data/
 package-lock.json
 *.md
 web/index.html
+web/vendor/

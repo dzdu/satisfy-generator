@@ -1,0 +1,46 @@
+/* Privacy-minimal frontend telemetry with Grafana Faro (web/vendor/faro, Apache-2.0).
+
+   Sent: JavaScript errors, page performance (Web Vitals), browser/OS/device type and anonymous events
+   (scene opened, Random, recording started/saved, link shared).
+   Not sent or stored: cookies, localStorage/sessionStorage (session tracking is off), user ids, console logs,
+   query strings (preset links are stripped). Only the production domain reports, and never when the browser
+   sends Do Not Track or Global Privacy Control. */
+
+const COLLECTOR = 'https://faro-collector-prod-eu-north-0.grafana.net/collect/7427363fbc1458e7a4c8e86cc68d913e';
+const ENVIRONMENTS = { 'www.satisfy-gen.online': 'production', 'satisfy-gen.online': 'production' };
+
+let faro = null;
+
+const optedOut = () => navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+
+/** Removes query strings from every URL in an outgoing item (preset links carry scene parameters). */
+export function scrub(value) {
+  if (typeof value === 'string') return value.replace(/(https?:\/\/[^\s"'?#]+)\?[^\s"'#]*/g, '$1');
+  if (Array.isArray(value)) return value.map(scrub);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = scrub(v);
+    return out;
+  }
+  return value;
+}
+
+/** Starts telemetry on the production domain (or in the given environment, for tests). */
+export function initTelemetry(environment = ENVIRONMENTS[location.hostname]) {
+  const sdk = globalThis.GrafanaFaroWebSdk;
+  if (faro || !environment || !sdk || optedOut()) return false;
+  faro = sdk.initializeFaro({
+    url: COLLECTOR,
+    app: { name: 'satisfy-gen', environment },
+    sessionTracking: { enabled: false },
+    instrumentations: sdk.getWebInstrumentations({ captureConsole: false, enablePerformanceInstrumentation: false }),
+    beforeSend: scrub,
+  });
+  return true;
+}
+
+/** Records an anonymous event; attribute values are sent as strings. No-op when telemetry is off. */
+export function track(name, attrs = {}) {
+  if (!faro) return;
+  faro.api.pushEvent(name, Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, String(v)])));
+}

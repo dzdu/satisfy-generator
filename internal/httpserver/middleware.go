@@ -10,7 +10,7 @@ import (
 )
 
 const csp = "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
-	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self'"
+	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://faro-collector-prod-eu-north-0.grafana.net"
 
 // cacheHeaders: HTML, JS and CSS are always revalidated (cheap 304s), so a release never mixes new HTML with old
 // scripts; images may be cached for an hour.

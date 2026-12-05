@@ -5,6 +5,7 @@ import { ensureAudio } from './audio.js';
 import { $, esc } from './dom.js';
 import { player, randomSeed, restart } from './player.js';
 import { GPARAMS, MODE_NAMES, params, save, state } from './state.js';
+import { track } from './telemetry.js';
 
 const THUMB = 200; // px, card preview size
 const THUMB_SEED = 12345;
@@ -134,6 +135,7 @@ export function buildGlobals() {
 /** Opens scene id. */
 export function select(id) {
   state.cur = cardById(id).id;
+  track('scene_open', { scene: state.cur });
   save();
   buildControls();
   restart();
@@ -159,6 +161,7 @@ function genericRandom(card) {
 /** New seed and new parameters for the open scene. */
 export function randomize() {
   const card = cardById(state.cur);
+  track('randomize', { scene: card.id });
   const eng = ENG[card.eng];
   player.seed = randomSeed();
   state.P.set(state.cur, eng.randomize ? eng.randomize(card, mulberry(player.seed ^ 0x5bd1e995)) : genericRandom(card));
