@@ -26,7 +26,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 		"app.js":     {Data: []byte("console.log(1)")},
 		"og.png":     {Data: []byte("png")},
 	}
-	h := New(Options{Static: static, Presets: store, Converter: &convert.Converter{}, MaxUpload: 1 << 20, ConvertMax: 1,
+	h := New(Options{Static: static, Presets: store, Converter: &convert.Converter{}, Version: "1.2.3", MaxUpload: 1 << 20, ConvertMax: 1,
 		Logger: log.New(io.Discard, "", 0)})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -62,7 +62,7 @@ func TestHealthAndHeaders(t *testing.T) {
 	srv := newTestServer(t)
 	res := do(t, http.MethodGet, srv.URL+"/api/health", "")
 	var body map[string]any
-	if err := json.Unmarshal(res.body, &body); err != nil || body["ok"] != true || body["ffmpeg"] != false {
+	if err := json.Unmarshal(res.body, &body); err != nil || body["ok"] != true || body["ffmpeg"] != false || body["version"] != "1.2.3" {
 		t.Fatalf("health = %v (%v)", body, err)
 	}
 	if res.header.Get("Content-Security-Policy") == "" || res.header.Get("X-Content-Type-Options") != "nosniff" {

@@ -41,9 +41,25 @@ Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose 
 `tests/golden/scenes.json` fingerprints every scene. If you change physics on purpose, refresh it with
 `node tests/golden.test.js write` and mention it in the PR.
 
-CI (`.github/workflows/ci.yml`) runs on every pull request: ESLint/Prettier, all JS tests, browser e2e,
-gofmt/vet/tests with the race detector, golangci-lint, Trivy (vulnerabilities, secrets, misconfigurations),
-Checkov, and a Docker build that must become healthy in a read-only, no-capabilities container.
+CI (`.github/workflows/ci.yml`) runs on every pull request; the single required check **CI passed** is green only
+when all jobs pass:
+
+| Job | What it checks |
+|---|---|
+| JS lint + tests | ESLint, Prettier, physics invariants per mode, i18n, golden fingerprints |
+| Browser e2e | real Chromium: scenes render, buttons work, EN/RU switch |
+| Go | gofmt, vet, tests with the race detector, golangci-lint |
+| Trivy (repository) | vulnerabilities, secrets, misconfigurations |
+| Checkov | Dockerfile and GitHub Actions policies |
+| Hadolint | Dockerfile best practices |
+| Container image | build; Trivy image scan (fixable HIGH/CRITICAL fail); runs as uid 10001, no setuid files; healthy in a read-only container without capabilities; API smoke test incl. path traversal |
+
+### Releases
+
+Every merge to `main` that passes CI is released automatically: tag `vX.Y.Z`, a GitHub release with notes and the
+image `ghcr.io/dzdu/satisfy-generator:X.Y.Z` (plus `latest`). `VERSION` holds the current line: the first release
+uses it as is (0.1.0), later ones bump the patch (0.1.1, 0.1.2, ...). Edit `VERSION` to start a new line (0.2.0).
+The running version is shown in `/api/health`.
 
 ## API
 

@@ -26,6 +26,9 @@ import (
 //go:embed web
 var webFS embed.FS
 
+// version is set at build time: -ldflags "-X main.version=1.2.3".
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
@@ -48,7 +51,7 @@ func run() error {
 		Addr: cfg.Addr,
 		Handler: httpserver.New(httpserver.Options{
 			Static: static, Presets: store, Converter: &convert.Converter{FFmpeg: cfg.FFmpeg, Log: log.Printf},
-			MaxUpload: cfg.MaxUpload, ConvertMax: cfg.ConvertMax, TrustProxy: cfg.TrustProxy,
+			MaxUpload: cfg.MaxUpload, ConvertMax: cfg.ConvertMax, TrustProxy: cfg.TrustProxy, Version: version,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       5 * time.Minute,
@@ -59,7 +62,7 @@ func run() error {
 	defer stop()
 	errc := make(chan error, 1)
 	go func() {
-		log.Printf("listening on %s (ffmpeg: %v)", cfg.Addr, cfg.FFmpeg != "")
+		log.Printf("satisfy-generator %s listening on %s (ffmpeg: %v)", version, cfg.Addr, cfg.FFmpeg != "")
 		errc <- srv.ListenAndServe()
 	}()
 	select {

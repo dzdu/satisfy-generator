@@ -26,6 +26,7 @@ type Options struct {
 	MaxUpload  int64
 	ConvertMax int
 	TrustProxy bool
+	Version    string // reported by /api/health
 	Logger     *log.Logger
 }
 

@@ -13,7 +13,11 @@ import (
 )
 
 func (s *server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ffmpeg": s.opt.Converter != nil && s.opt.Converter.FFmpeg != ""})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":      true,
+		"version": s.opt.Version,
+		"ffmpeg":  s.opt.Converter != nil && s.opt.Converter.FFmpeg != "",
+	})
 }
 
 func (s *server) createPreset(w http.ResponseWriter, r *http.Request) {
