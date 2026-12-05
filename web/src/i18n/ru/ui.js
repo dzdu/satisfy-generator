@@ -58,6 +58,9 @@ export default {
   'MP4 ready: {mb} MB.': 'MP4 готов: {mb} МБ.',
   'Conversion failed: {msg}': 'Конвертация не удалась: {msg}',
   'License:': 'Лицензия:',
+  'Anonymous error and performance stats help keep the site working: no cookies, no user tracking.':
+    'Анонимная статистика ошибок и скорости помогает сайту работать: без cookie и без слежки за пользователями.',
+  Details: 'Подробнее',
   'Preset loaded.': 'Пресет загружен.',
   'Preset not found.': 'Пресет не найден.',
   'Simulation speed': 'Скорость симуляции',

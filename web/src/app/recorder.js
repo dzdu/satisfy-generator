@@ -5,6 +5,7 @@ import { audioTracks, ensureAudio } from './audio.js';
 import { $, status } from './dom.js';
 import { finished, player, restart, setPaused } from './player.js';
 import { state } from './state.js';
+import { track } from './telemetry.js';
 
 const FPS = 60;
 const BITRATE = 12e6;
@@ -36,6 +37,7 @@ function showResult(chunks, mime) {
   a.textContent = T('Download .{ext}', { ext });
   $('bMp4').hidden = !api.ffmpeg || ext === 'mp4';
   $('out').hidden = false;
+  track('record_saved', { scene: state.cur, format: ext, mb: (blob.size / MB).toFixed(1) });
   status(T('Done: {mb} MB.', { mb: (blob.size / MB).toFixed(1) }));
 }
 
@@ -57,6 +59,7 @@ function watch(len) {
 }
 
 export function start() {
+  track('record_start', { scene: state.cur });
   const cv = $('cv');
   if (!window.MediaRecorder || !cv.captureStream) {
     status(T('This browser cannot record canvas video. Try Chrome, Edge or Firefox.'));

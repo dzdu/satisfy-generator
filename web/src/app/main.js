@@ -9,6 +9,7 @@ import { player, randomSeed, restart, setPaused, startLoop } from './player.js';
 import * as recorder from './recorder.js';
 import { loadPreset, share } from './share.js';
 import { load, save, state } from './state.js';
+import { initTelemetry } from './telemetry.js';
 import { applyLang, buildControls, randomize, select } from './ui.js';
 
 const isCard = (id) => CARDS.some((c) => c.id === id);
@@ -48,6 +49,7 @@ function wireButtons() {
 }
 
 function init() {
+  initTelemetry();
   load();
   const h = location.hash.slice(1);
   if (isCard(h)) state.cur = h;
