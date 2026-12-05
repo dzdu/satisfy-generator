@@ -49,6 +49,7 @@ when all jobs pass:
 | JS lint + tests | ESLint, Prettier, physics invariants per mode, i18n, golden fingerprints |
 | Browser e2e | real Chromium: scenes render, buttons work, EN/RU switch |
 | Go | gofmt, vet, tests with the race detector, golangci-lint |
+| CodeQL | static security analysis of Go, JavaScript and the workflows; errors and high-severity findings fail |
 | Trivy (repository) | vulnerabilities, secrets, misconfigurations |
 | Checkov | Dockerfile and GitHub Actions policies |
 | Hadolint | Dockerfile best practices |
