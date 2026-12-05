@@ -6,7 +6,7 @@
 
 Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose a scene, tweak the parameters (or hit **Random**), and record a vertical 1080×1920 video with sound.
 
-**Modes (42 scenes):** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow. The UI is in English, with a Russian switch (EN / RU).
+**57 scenes in 14 modes:** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow · Sand · Dominoes · Pendulums · Maze · String art. The UI is in English, with a Russian switch (EN / RU).
 
 - **Deterministic physics:** fixed 1/240 s timestep and seed. The same seed produces the same trajectory (**Replay**).
 - **Real-time audio generation:** sound is generated on the fly using WebAudio and included in the recording.
@@ -103,7 +103,7 @@ Alternatively, deploy from the command line:
 
 The production site (`satisfy-gen.online` only) sends anonymous error and performance stats to Grafana Cloud Frontend Observability via the vendored [Faro Web SDK](web/vendor/faro/). The setup is deliberately minimal (`web/src/app/telemetry.js`):
 
-- **Collected:** JavaScript errors, Web Vitals (LCP, CLS, INP…), browser and OS name, page path, and a few UI events (scene opened, randomize, record started/saved, share link copied).
+- **Collected:** JavaScript errors (including caught scene crashes), Web Vitals (LCP, CLS, INP…), the standard browser context Faro attaches (user agent, browser language, viewport size), the page path with the scene `#hash`, and a few UI events (scene opened, randomize, record started/saved, share link copied).
 - **Not collected:** no cookies, no localStorage/sessionStorage writes, no user IDs, no console logs, no tracing. The collector requires a session ID, so each page load gets a random one kept only in memory: it is never stored and changes on every reload, so visits cannot be linked. Query strings (such as `?s=` share presets) are stripped before sending.
 - **Opt-out:** browsers with Do Not Track or Global Privacy Control enabled send nothing. Local development and forks on other domains send nothing.
 
@@ -122,8 +122,8 @@ Copyright 2026 dzdu
 Физические «залипательные» анимации для Shorts / Reels / TikTok: выбираешь сцену,
 крутишь параметры (или жмёшь «Рандом») и записываешь вертикальное видео 1080×1920 со звуком.
 
-**Сцены:** Побег из колец · Неоновые кольца · Каскад-множитель · Ловушки-размножители ·
-Шахта с шипами · Разбивашка · Лазерная битва.
+**57 сцен в 14 режимах:** Кольца · Каскад · Ловушки · Множители · Стекло · Шахта · Разбивашка · Лазеры ·
+Рост · Песок · Домино · Маятники · Лабиринт · Нитяная графика.
 
 - Детерминированная физика: фиксированный шаг 1/240 с и сид. Тот же сид даёт ту же траекторию («Повтор»).
 - Звук генерируется на лету через WebAudio и попадает в запись.
@@ -183,8 +183,9 @@ docker compose up -d --build
 ## Приватность
 
 Только продакшен-сайт (`satisfy-gen.online`) отправляет анонимную статистику ошибок и производительности
-в Grafana Cloud через Faro Web SDK (`web/src/app/telemetry.js`). Собираются ошибки JS, Web Vitals,
-браузер/ОС, путь страницы и несколько событий UI. Нет cookies, записей в localStorage/sessionStorage,
+в Grafana Cloud через Faro Web SDK (`web/src/app/telemetry.js`). Собираются ошибки JS (включая пойманные
+падения сцен), Web Vitals, стандартный контекст браузера от Faro (user agent, язык, размер окна), путь
+страницы с `#сценой` и несколько событий UI. Нет cookies, записей в localStorage/sessionStorage,
 ID пользователя, логов консоли и трейсинга. Коллектору нужен ID сессии, поэтому каждая загрузка страницы
 получает случайный ID только в памяти: он не сохраняется и меняется при перезагрузке, визиты не связать; query-строки (`?s=`) вырезаются. При включённых
 Do Not Track или Global Privacy Control ничего не отправляется.

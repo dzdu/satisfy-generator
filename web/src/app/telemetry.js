@@ -36,7 +36,8 @@ export function initTelemetry(environment = ENVIRONMENTS[location.hostname]) {
     // session tracking stays off (it would persist ids in storage); the per-page id satisfies the collector
     sessionTracking: { enabled: false, session: { id: crypto.randomUUID() } },
     instrumentations: sdk.getWebInstrumentations({ captureConsole: false, enablePerformanceInstrumentation: false }),
-    beforeSend: scrub,
+    // faro.navigation only repeats the page URL; drop it, scrub query strings from the rest
+    beforeSend: (item) => (item?.payload?.name === 'faro.navigation' ? null : scrub(item)),
   });
   return true;
 }
@@ -45,4 +46,10 @@ export function initTelemetry(environment = ENVIRONMENTS[location.hostname]) {
 export function track(name, attrs = {}) {
   if (!faro) return;
   faro.api.pushEvent(name, Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, String(v)])));
+}
+
+/** Reports a caught error (scene crashes are caught to keep the page alive, so Faro would not see them). */
+export function reportError(error, attrs = {}) {
+  if (!faro || !(error instanceof Error)) return;
+  faro.api.pushError(error, { context: Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, String(v)])) });
 }

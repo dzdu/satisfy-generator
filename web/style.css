@@ -13,6 +13,7 @@ TYPE    Unbounded for the name, Manrope for everything else
   --ink: light-dark(#1a1720, #efeaf2);
   --mute: light-dark(#696270, #9d96a6);
   --acc: #ff5a36;
+  --acc-fill: #d63a17; /* button fill: white text on it meets WCAG AA (4.7:1) */
   --track: light-dark(#e4ded4, #2c2833);
 }
 :root[data-theme='light'] {
@@ -97,7 +98,8 @@ h2 {
   cursor: pointer;
   white-space: nowrap;
 }
-.mode[aria-selected='true'] {
+.mode[aria-selected='true'],
+.mode[aria-pressed='true'] {
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);
@@ -111,6 +113,7 @@ h2 {
   gap: 12px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  scroll-padding-inline: max(4vw, 16px);
   padding: 6px max(4vw, 16px) 14px;
 }
 .card {
@@ -271,8 +274,8 @@ select {
   min-height: 44px;
   padding: 0 16px;
   border-radius: 12px;
-  border: 1.5px solid var(--acc);
-  background: var(--acc);
+  border: 1.5px solid var(--acc-fill);
+  background: var(--acc-fill);
   color: #fff;
   font:
     700 15px Manrope,
@@ -390,7 +393,7 @@ select {
     box-shadow: 0 -8px 24px -16px rgba(0, 0, 0, 0.5);
   }
   .rec .sel {
-    flex: 1 1 0;
+    flex: 1 0 84px;
   }
   .rec .sel span {
     display: none;
@@ -435,5 +438,20 @@ select {
   }
   .top h1 {
     margin: 0;
+  }
+}
+@media (max-width: 380px) {
+  /* narrow phones: the clip-length select gets its own row so it is never squeezed */
+  body {
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+  .rec {
+    flex-wrap: wrap;
+  }
+  .rec .sel {
+    flex-basis: 100%;
+  }
+  .rec .btn {
+    flex: 1 1 auto;
   }
 }

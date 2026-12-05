@@ -65,8 +65,10 @@ func TestHealthAndHeaders(t *testing.T) {
 	if err := json.Unmarshal(res.body, &body); err != nil || body["ok"] != true || body["ffmpeg"] != false || body["version"] != "1.2.3" {
 		t.Fatalf("health = %v (%v)", body, err)
 	}
-	if res.header.Get("Content-Security-Policy") == "" || res.header.Get("X-Content-Type-Options") != "nosniff" {
-		t.Error("security headers missing")
+	h := res.header
+	if !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") || h.Get("X-Content-Type-Options") != "nosniff" ||
+		h.Get("X-Frame-Options") != "DENY" || h.Get("Permissions-Policy") == "" {
+		t.Errorf("security headers missing: %v", h)
 	}
 }
 

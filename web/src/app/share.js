@@ -57,6 +57,9 @@ export async function loadPreset() {
   } catch {
     status(T('Preset not found.'));
     return;
+  } finally {
+    // the preset is applied once: a reload must not overwrite later changes, and the address bar should not lie
+    if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   }
   if (!j) return;
   const card = cardById(j.scene);
@@ -66,7 +69,7 @@ export async function loadPreset() {
   }
   state.P.set(card.id, cleanValues(ENG[card.eng].params, j.params));
   cleanValues(GPARAMS, j.global, state.G);
-  if (Number.isInteger(j.seed)) player.seed = j.seed;
+  if (Number.isSafeInteger(j.seed) && j.seed >= 0 && j.seed < 2 ** 32) player.seed = j.seed;
   save();
   buildGlobals();
   select(card.id);

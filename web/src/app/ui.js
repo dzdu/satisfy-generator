@@ -118,6 +118,13 @@ export function buildControls() {
   for (const el of document.querySelectorAll('.card')) el.setAttribute('aria-pressed', el.dataset.id === state.cur);
 }
 
+/** Scrolls the card strip (not the page) so the open scene's card is visible. */
+export function revealCard() {
+  const box = $('cards');
+  const el = box.querySelector(`.card[data-id="${state.cur}"]`);
+  if (el && !el.hidden) box.scrollTo({ left: Math.max(0, el.offsetLeft - box.offsetLeft - 16) });
+}
+
 /** Renders the general settings. */
 export function buildGlobals() {
   $('gctls').innerHTML = GPARAMS.map((d) => ctlHtml(d, state.G[d.k], 'g-')).join('');
@@ -184,4 +191,5 @@ export function applyLang() {
   buildGlobals();
   buildControls();
   if (f) document.querySelector(`.mode[data-e="${f}"]`)?.click();
+  revealCard();
 }

@@ -3,6 +3,7 @@ import { advance, makeSim, render } from '../core/index.js';
 import { t as T } from '../i18n/i18n.js';
 import { $, status } from './dom.js';
 import { params, state } from './state.js';
+import { reportError } from './telemetry.js';
 
 const MAX_DT = 0.05; // s: a long frame (tab in background) must not explode the physics
 const RESTART_AFTER = 2.5; // s after the scene is done
@@ -58,6 +59,7 @@ export function startLoop(cv) {
       tick(ctx, dt);
     } catch (e) {
       console.error(e);
+      reportError(e, { scene: state.cur });
       status(T('Scene error: {msg}. Press “New run”.', { msg: e.message }));
       setPaused(true);
     }

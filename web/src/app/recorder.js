@@ -10,11 +10,14 @@ import { track } from './telemetry.js';
 const FPS = 60;
 const BITRATE = 12e6;
 const TYPES = [
+  // H.264 first: it opens everywhere (QuickTime, iOS Photos, editors). A bare 'video/mp4' may hold VP9, so it goes last.
   'video/mp4;codecs=avc1,mp4a.40.2',
-  'video/mp4',
+  'video/mp4;codecs=avc1,opus',
+  'video/mp4;codecs=avc1',
   'video/webm;codecs=vp9,opus',
   'video/webm;codecs=vp8,opus',
   'video/webm',
+  'video/mp4',
 ];
 const MB = 1048576;
 
@@ -53,13 +56,12 @@ function watch(len) {
   timer = setInterval(() => {
     if (!rec) return clearInterval(timer);
     const s = (performance.now() - t0) / 1000;
-    status(T('Recording… {s} s', { s: s.toFixed(0) }) + (len ? T(' of {len}', { len }) : ''));
+    status(T('Recording… {s} s', { s: s.toFixed(0) }) + (len ? T(' of {len} s', { len }) : ''));
     if ((len && s >= len) || (!len && finished())) stop();
   }, 250);
 }
 
 export function start() {
-  track('record_start', { scene: state.cur });
   const cv = $('cv');
   if (!window.MediaRecorder || !cv.captureStream) {
     status(T('This browser cannot record canvas video. Try Chrome, Edge or Firefox.'));
@@ -76,6 +78,7 @@ export function start() {
     rec = null;
     return;
   }
+  track('record_start', { scene: state.cur });
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
   rec.onstop = () => {
     showResult(chunks, rec.mimeType || mimeType);
