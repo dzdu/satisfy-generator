@@ -50,7 +50,9 @@ func (s *server) getPreset(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
-	_, _ = w.Write(data)
+	// Presets are validated JSON (presets.Validate on create) served as application/json with nosniff and a strict CSP.
+	_, _ = w.Write(data) //nolint:gosec // G705: not HTML; see comment above
+
 }
 
 func (s *server) convert(w http.ResponseWriter, r *http.Request) {

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM golang:1.24-alpine3.21 AS build
+FROM golang:1.26-alpine3.24 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod ./
@@ -9,7 +9,7 @@ COPY internal ./internal
 COPY web ./web
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/satisfy-generator .
 
-FROM alpine:3.21
+FROM alpine:3.24
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="satisfy-generator" \
       org.opencontainers.image.description="Satisfying Animation Generator: web app and API" \
