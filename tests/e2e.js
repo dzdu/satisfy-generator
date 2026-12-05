@@ -63,6 +63,16 @@ await page.click('.lang .mode[data-lang="ru"]');
 check(/[А-Яа-я]/.test(await page.title()), 'title not translated to Russian');
 await page.click('.lang .mode[data-lang="en"]');
 check(!/[А-Яа-я]/.test(await page.locator('body').innerText()), 'Russian text left after switching back to English');
+// settings survive a reload; hostile storage (prototype keys, unknown scene) is ignored
+const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('zlp3')));
+check(saved && typeof saved.P === 'object' && Object.keys(saved.P).length > 0, 'randomized params were not saved');
+await page.evaluate(() =>
+  localStorage.setItem('zlp3', '{"cur":"__proto__","P":{"__proto__":{"polluted":1},"constructor":{"x":1}},"G":{}}'),
+);
+await page.goto(`${base}/`);
+await page.waitForTimeout(800);
+check((await page.evaluate(() => ({}).polluted)) === undefined, 'Object.prototype polluted from localStorage');
+check(!(await blank()), 'canvas blank after loading hostile storage');
 await page.waitForTimeout(500);
 check(errors.length === 0, `page errors: ${JSON.stringify(errors)}`);
 await browser.close();

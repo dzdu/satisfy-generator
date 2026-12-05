@@ -62,7 +62,7 @@ export async function loadPreset() {
     status(T('Preset not found.'));
     return;
   }
-  state.P[card.id] = cleanValues(ENG[card.eng].params, j.params);
+  state.P.set(card.id, cleanValues(ENG[card.eng].params, j.params));
   cleanValues(GPARAMS, j.global, state.G);
   if (Number.isInteger(j.seed)) player.seed = j.seed;
   save();

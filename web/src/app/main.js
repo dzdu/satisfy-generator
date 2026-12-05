@@ -20,7 +20,7 @@ const withAudio = (fn) => () => {
 function wireButtons() {
   $('bRand').onclick = withAudio(randomize);
   $('bDef').onclick = () => {
-    delete state.P[state.cur];
+    state.P.delete(state.cur);
     save();
     buildControls();
     restart();

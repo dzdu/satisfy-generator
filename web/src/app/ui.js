@@ -106,7 +106,8 @@ export function buildControls() {
   for (const d of defs) {
     const el = $(`p-${d.k}`);
     el.oninput = () => {
-      (state.P[state.cur] ||= {})[d.k] = readInput(el, d);
+      if (!state.P.has(state.cur)) state.P.set(state.cur, {});
+      state.P.get(state.cur)[d.k] = readInput(el, d);
       if (d.t === 'r') $(`o-p-${d.k}`).textContent = fmt(el.value, d.s);
       save();
       clearTimeout(restartTimer);
@@ -160,7 +161,7 @@ export function randomize() {
   const card = cardById(state.cur);
   const eng = ENG[card.eng];
   player.seed = randomSeed();
-  state.P[state.cur] = eng.randomize ? eng.randomize(card, mulberry(player.seed ^ 0x5bd1e995)) : genericRandom(card);
+  state.P.set(state.cur, eng.randomize ? eng.randomize(card, mulberry(player.seed ^ 0x5bd1e995)) : genericRandom(card));
   save();
   buildControls();
   restart();

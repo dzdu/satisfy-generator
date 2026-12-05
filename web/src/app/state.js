@@ -1,5 +1,5 @@
 /* Persistent UI state: the open scene, per-scene parameters and global settings (localStorage). */
-import { C_, ENG, R_, S_, cardById, clamp } from '../core/index.js';
+import { CARDS, C_, ENG, R_, S_, cardById, clamp } from '../core/index.js';
 
 const STORAGE_KEY = 'zlp3';
 const TITLE_MAX = 80;
@@ -38,8 +38,11 @@ export const MODE_NAMES = {
   strings: 'String art',
 };
 
-/** cur: open card id; P: card id → saved params; G: global settings. */
-export const state = { cur: 'escape', P: {}, G: { ...GDEF } };
+/** cur: open card id; P: card id → saved params (a Map, so ids from the URL or storage never touch object
+    prototypes); G: global settings. */
+export const state = { cur: 'escape', P: new Map(), G: { ...GDEF } };
+
+const isCardId = (id) => typeof id === 'string' && CARDS.some((c) => c.id === id);
 
 /** Copies the values of `src` that fit the schema `defs` into `out` (clamped, known options only). */
 export function cleanValues(defs, src, out = {}) {
@@ -58,8 +61,10 @@ export function load() {
   try {
     const s = JSON.parse(globalThis.localStorage?.getItem(STORAGE_KEY) || 'null');
     if (!s || typeof s.P !== 'object') return;
-    state.cur = typeof s.cur === 'string' ? s.cur : state.cur;
-    state.P = s.P;
+    if (isCardId(s.cur)) state.cur = s.cur;
+    state.P = new Map(
+      Object.entries(s.P).filter(([id, v]) => isCardId(id) && v !== null && typeof v === 'object' && !Array.isArray(v)),
+    );
     state.G = cleanValues(GPARAMS, s.G, { ...GDEF });
   } catch {
     // corrupt or blocked storage: start with defaults
@@ -68,7 +73,7 @@ export function load() {
 
 export function save() {
   try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(state));
+    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify({ ...state, P: Object.fromEntries(state.P) }));
   } catch {
     // storage full or blocked: settings simply are not remembered
   }
@@ -77,5 +82,5 @@ export function save() {
 /** Card defaults with the saved values that still fit the engine's schema on top. */
 export function params(id) {
   const card = cardById(id);
-  return cleanValues(ENG[card.eng].params, state.P[card.id], { ...card.def });
+  return cleanValues(ENG[card.eng].params, state.P.get(card.id), { ...card.def });
 }
