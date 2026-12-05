@@ -42,13 +42,15 @@ const ATTRS = [
   ['content', 'i18nContent'],
 ];
 
+const sources = new WeakMap(); // element -> its original English text (the key)
+
 /** Translates static page text: [data-i18n] (text), [data-i18n-title|-aria|-content] (attributes).
     The English text written in index.html is the key. */
 export function applyStatic(root = document) {
   document.documentElement.lang = lang;
   for (const el of root.querySelectorAll('[data-i18n]')) {
-    if (!el.dataset.src) el.dataset.src = el.textContent.trim();
-    el.textContent = t(el.dataset.src);
+    if (!sources.has(el)) sources.set(el, el.textContent.trim());
+    el.textContent = t(sources.get(el));
   }
   for (const [attr, key] of ATTRS) {
     const sel = `[data-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}]`;
