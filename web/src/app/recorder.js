@@ -26,7 +26,8 @@ let timer = 0;
 let blob = null;
 let url = '';
 
-const fileName = (ext) => `satisfy-${state.cur}-${player.seed}.${ext}`;
+// scene + seed in base36, e.g. glass-dqbn8l.mp4: short, unique per run, and the seed can be read back
+const fileName = (ext) => `${state.cur}-${(player.seed >>> 0).toString(36)}.${ext}`;
 
 function showResult(chunks, mime) {
   blob = new Blob(chunks, { type: mime || 'video/webm' });
