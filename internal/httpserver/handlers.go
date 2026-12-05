@@ -35,7 +35,7 @@ func (s *server) createPreset(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, presets.ErrInvalid):
 		http.Error(w, "bad preset", http.StatusBadRequest)
 	case err != nil:
-		s.opt.Logger.Printf("preset: %v", err)
+		s.opt.Logger.Printf("preset: %s", logSafe(err.Error()))
 		http.Error(w, "storage error", http.StatusInternalServerError)
 	default:
 		writeJSON(w, http.StatusCreated, map[string]string{"id": id})

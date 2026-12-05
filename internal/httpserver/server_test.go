@@ -125,3 +125,16 @@ func TestClientIP(t *testing.T) {
 		t.Errorf("clientIP behind proxy = %q", got)
 	}
 }
+
+func TestLogInjection(t *testing.T) {
+	var buf strings.Builder
+	h := logRequests(log.New(&buf, "", 0), http.NotFoundHandler())
+	req := httptest.NewRequest(http.MethodGet, "/api/x%0Afake%0D%0Aline", nil)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	if got := strings.Count(buf.String(), "\n"); got != 1 {
+		t.Fatalf("log must stay one line, got %q", buf.String())
+	}
+	if !strings.Contains(buf.String(), `/api/x\nfake\r\nline`) {
+		t.Fatalf("line breaks not escaped: %q", buf.String())
+	}
+}

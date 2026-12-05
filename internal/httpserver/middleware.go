@@ -52,9 +52,15 @@ func logRequests(l *log.Logger, h http.Handler) http.Handler {
 		sw := &statusWriter{ResponseWriter: w, code: http.StatusOK}
 		h.ServeHTTP(sw, r)
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			l.Printf("%s %s %d %s", r.Method, r.URL.Path, sw.code, time.Since(start).Round(time.Millisecond))
+			l.Printf("%s %s %d %s", logSafe(r.Method), logSafe(r.URL.Path), sw.code, time.Since(start).Round(time.Millisecond))
 		}
 	})
+}
+
+// logSafe escapes line breaks so a request (e.g. a path with %0A) cannot forge extra log lines.
+func logSafe(v string) string {
+	v = strings.ReplaceAll(v, "\n", `\n`)
+	return strings.ReplaceAll(v, "\r", `\r`)
 }
 
 func clientIP(r *http.Request, trustProxy bool) string {
