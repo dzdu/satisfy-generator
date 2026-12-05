@@ -107,6 +107,8 @@ The production site (`satisfy-gen.online` only) sends anonymous error and perfor
 - **Not collected:** no cookies, no localStorage/sessionStorage writes, no session or user IDs, no console logs, no tracing. Query strings (such as `?s=` share presets) are stripped before sending.
 - **Opt-out:** browsers with Do Not Track or Global Privacy Control enabled send nothing. Local development and forks on other domains send nothing.
 
+The site itself sets no cookies. It keeps only your own settings in `localStorage`, so they survive a reload: `zlp3` (open scene, per-scene parameters, global settings) and `zlp-lang` (interface language). Nothing in them is sent anywhere or identifies you; clearing site data resets them.
+
 The e2e test checks that telemetry writes no cookies or storage and leaks no query strings.
 
 ## License
@@ -185,6 +187,10 @@ docker compose up -d --build
 браузер/ОС, путь страницы и несколько событий UI. Нет cookies, записей в localStorage/sessionStorage,
 ID сессии или пользователя, логов консоли и трейсинга; query-строки (`?s=`) вырезаются. При включённых
 Do Not Track или Global Privacy Control ничего не отправляется.
+
+Сам сайт cookies не ставит. В `localStorage` хранятся только ваши настройки, чтобы они пережили перезагрузку:
+`zlp3` (открытая сцена, параметры сцен, общие настройки) и `zlp-lang` (язык интерфейса). Никуда не отправляются
+и не идентифицируют пользователя; очистка данных сайта их сбрасывает.
 
 ## Лицензия / License
 
