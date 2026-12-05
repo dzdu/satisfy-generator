@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#121015" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="legal.css" />
+    <title>Privacy Policy · Satisfying Animation Generator</title>
+    <link rel="canonical" href="https://www.satisfy-gen.online/privacy" />
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy</h1>
+      <p class="muted">Last updated: December 5, 2026</p>
+      <p>
+        This policy covers the website <a href="/">satisfy-gen.online</a> (the "Site") and the companion tool
+        <b>Satisfy Shorts</b>, which posts videos made with the Site to its owner's own social media accounts. The
+        project is open source:
+        <a href="https://github.com/dzdu/satisfy-generator">github.com/dzdu/satisfy-generator</a>.
+      </p>
+
+      <h2>What the Site stores on your device</h2>
+      <p>
+        The Site sets no cookies. It keeps only your own settings in your browser's <code>localStorage</code> so they
+        survive a reload: the open scene, scene parameters, general settings (<code>zlp3</code>) and the interface
+        language (<code>zlp-lang</code>). This data never leaves your device. Clearing the site data in your browser
+        removes it.
+      </p>
+
+      <h2>Videos you record</h2>
+      <p>
+        Animations are simulated and recorded entirely in your browser. Recorded videos are not uploaded anywhere; you
+        download them directly. Preset links (<code>?s=…</code>) contain only scene parameters.
+      </p>
+
+      <h2>Anonymous error and performance statistics</h2>
+      <p>
+        On the production domain the Site sends anonymous technical data to Grafana Cloud (Grafana Labs) to keep it
+        working: JavaScript errors, page performance (Web Vitals), the standard browser context (user agent, language,
+        viewport size), the page path, and a few interface events (scene opened, randomize, recording started or saved,
+        preset link copied). We do not collect names, email addresses or user accounts, do not use cookies or
+        advertising identifiers, and do not track you across visits: each page load gets a random identifier that is
+        kept only in memory and discarded on reload. Query strings are removed before sending. If your browser sends Do
+        Not Track or Global Privacy Control, nothing is sent.
+      </p>
+
+      <h2>Satisfy Shorts and TikTok</h2>
+      <p>
+        Satisfy Shorts is used only by the Site's owner, for the owner's own TikTok account. With the owner's
+        authorization it requests the TikTok scopes <code>user.info.basic</code> and <code>video.upload</code> to place
+        videos generated from the Site into the owner's TikTok drafts (inbox). It does not access, collect or store data
+        of any other TikTok user. The access tokens are stored only as encrypted secrets of the owner's private
+        repository and are used for nothing else. Authorization can be revoked at any time in the TikTok app (Settings
+        and privacy → Security → Manage app permissions).
+      </p>
+
+      <h2>Sharing and selling</h2>
+      <p>
+        We do not sell or share personal data. The only third parties involved are the hosting provider (Vercel),
+        Grafana Cloud for the anonymous statistics above, and Google Fonts for web fonts.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions or requests: open an issue at
+        <a href="https://github.com/dzdu/satisfy-generator/issues">github.com/dzdu/satisfy-generator/issues</a>.
+      </p>
+      <p><a href="/">← Back to the generator</a> · <a href="/terms">Terms of Service</a></p>
+    </main>
+  </body>
+</html>

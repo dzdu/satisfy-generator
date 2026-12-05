@@ -1,0 +1,58 @@
+/* Plain text pages: privacy, terms, OAuth callback. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#efece6, #121015);
+  --ink: light-dark(#1a1720, #efeaf2);
+  --mute: light-dark(#696270, #9d96a6);
+  --acc: #ff5a36;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 40px 20px 64px;
+}
+h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+h2 {
+  margin-top: 32px;
+  font-size: 19px;
+}
+a {
+  color: var(--acc);
+}
+.muted {
+  color: var(--mute);
+}
+code,
+#code {
+  font-family: ui-monospace, monospace;
+  word-break: break-all;
+}
+#code {
+  display: block;
+  margin: 16px 0;
+  padding: 14px;
+  border: 1px solid var(--mute);
+  border-radius: 10px;
+}
+button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #d63a17;
+  color: #fff;
+  font:
+    600 15px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
