@@ -1,3 +1,3 @@
 module github.com/dzdu/satisfy-generator
 
-go 1.22
+go 1.26

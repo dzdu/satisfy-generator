@@ -2,3 +2,4 @@ data/
 /satisfy-generator
 .DS_Store
 .shots/
+node_modules/

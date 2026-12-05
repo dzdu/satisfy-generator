@@ -1,13 +1,23 @@
 services:
   app:
     build: .
+    image: satisfy-generator:local
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - '127.0.0.1:8080:8080'
     volumes:
       - presets:/data
     environment:
-      CONVERT_CONCURRENCY: "2"
-      MAX_UPLOAD_MB: "300"
+      CONVERT_CONCURRENCY: '2'
+      MAX_UPLOAD_MB: '300'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
 volumes:
   presets:

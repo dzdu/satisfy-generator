@@ -3,3 +3,10 @@ go.mod
 Dockerfile
 docker-compose.yml
 tests
+node_modules
+.github
+package.json
+package-lock.json
+eslint.config.js
+.golangci.yml
+internal
