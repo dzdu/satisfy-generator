@@ -10,7 +10,10 @@ import (
 )
 
 const csp = "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; " +
-	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://faro-collector-prod-eu-north-0.grafana.net"
+	"img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://faro-collector-prod-eu-north-0.grafana.net; " +
+	"object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+
+const permissionsPolicy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 
 // cacheHeaders: HTML, JS and CSS are always revalidated (cheap 304s), so a release never mixes new HTML with old
 // scripts; images may be cached for an hour.
@@ -31,6 +34,8 @@ func securityHeaders(h http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Content-Security-Policy", csp)
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Permissions-Policy", permissionsPolicy)
 		h.ServeHTTP(w, r)
 	})
 }
