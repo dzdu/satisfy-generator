@@ -73,10 +73,12 @@ await page.goto(`${base}/`);
 await page.waitForTimeout(800);
 check((await page.evaluate(() => ({}).polluted)) === undefined, 'Object.prototype polluted from localStorage');
 check(!(await blank()), 'canvas blank after loading hostile storage');
-// telemetry: no cookies, no storage, no session id, query strings stripped
+// telemetry: no cookies, no storage, no user id, query strings stripped; the per-page session id lives in memory only
 const sent = [];
+const sessionIds = new Set();
 await page.route('**/faro-collector-*/**', (route) => {
   sent.push(route.request().postData() || '');
+  sessionIds.add(route.request().headers()['x-faro-session-id']);
   route.fulfill({ status: 202, body: '' });
 });
 await page.goto(`${base}/?s=PRIVATE#escape`);
@@ -91,7 +93,8 @@ await page.waitForTimeout(3000);
 const payload = sent.join('\n');
 check(sent.length > 0 && payload.includes('"randomize"'), 'telemetry events were not sent');
 check(!payload.includes('PRIVATE'), 'query string leaked into telemetry');
-check(!/"session"\s*:|"user"\s*:/.test(payload), 'telemetry carries a session or user id');
+check(!/"user"\s*:/.test(payload), 'telemetry carries a user id');
+check(sessionIds.size === 1 && Boolean([...sessionIds][0]), 'collector needs exactly one x-faro-session-id per page');
 const storage = await page.evaluate(() => ({
   cookie: document.cookie,
   session: sessionStorage.length,

@@ -104,7 +104,7 @@ Alternatively, deploy from the command line:
 The production site (`satisfy-gen.online` only) sends anonymous error and performance stats to Grafana Cloud Frontend Observability via the vendored [Faro Web SDK](web/vendor/faro/). The setup is deliberately minimal (`web/src/app/telemetry.js`):
 
 - **Collected:** JavaScript errors, Web Vitals (LCP, CLS, INP…), browser and OS name, page path, and a few UI events (scene opened, randomize, record started/saved, share link copied).
-- **Not collected:** no cookies, no localStorage/sessionStorage writes, no session or user IDs, no console logs, no tracing. Query strings (such as `?s=` share presets) are stripped before sending.
+- **Not collected:** no cookies, no localStorage/sessionStorage writes, no user IDs, no console logs, no tracing. The collector requires a session ID, so each page load gets a random one kept only in memory: it is never stored and changes on every reload, so visits cannot be linked. Query strings (such as `?s=` share presets) are stripped before sending.
 - **Opt-out:** browsers with Do Not Track or Global Privacy Control enabled send nothing. Local development and forks on other domains send nothing.
 
 The site itself sets no cookies. It keeps only your own settings in `localStorage`, so they survive a reload: `zlp3` (open scene, per-scene parameters, global settings) and `zlp-lang` (interface language). Nothing in them is sent anywhere or identifies you; clearing site data resets them.
@@ -185,7 +185,8 @@ docker compose up -d --build
 Только продакшен-сайт (`satisfy-gen.online`) отправляет анонимную статистику ошибок и производительности
 в Grafana Cloud через Faro Web SDK (`web/src/app/telemetry.js`). Собираются ошибки JS, Web Vitals,
 браузер/ОС, путь страницы и несколько событий UI. Нет cookies, записей в localStorage/sessionStorage,
-ID сессии или пользователя, логов консоли и трейсинга; query-строки (`?s=`) вырезаются. При включённых
+ID пользователя, логов консоли и трейсинга. Коллектору нужен ID сессии, поэтому каждая загрузка страницы
+получает случайный ID только в памяти: он не сохраняется и меняется при перезагрузке, визиты не связать; query-строки (`?s=`) вырезаются. При включённых
 Do Not Track или Global Privacy Control ничего не отправляется.
 
 Сам сайт cookies не ставит. В `localStorage` хранятся только ваши настройки, чтобы они пережили перезагрузку:
