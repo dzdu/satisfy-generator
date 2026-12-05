@@ -2,8 +2,9 @@
 
    Sent: JavaScript errors, page performance (Web Vitals), browser/OS/device type and anonymous events
    (scene opened, Random, recording started/saved, link shared).
-   Not sent or stored: cookies, localStorage/sessionStorage (session tracking is off), user ids, console logs,
-   query strings (preset links are stripped). Only the production domain reports, and never when the browser
+   Not sent or stored: cookies, localStorage/sessionStorage, user ids, console logs, query strings (preset links
+   are stripped). The Grafana Cloud collector requires a session id, so each page load gets a random one that
+   lives only in memory: it is never stored and changes on reload, so visits cannot be linked. Only the production domain reports, and never when the browser
    sends Do Not Track or Global Privacy Control. */
 
 const COLLECTOR = 'https://faro-collector-prod-eu-north-0.grafana.net/collect/7427363fbc1458e7a4c8e86cc68d913e';
@@ -32,7 +33,8 @@ export function initTelemetry(environment = ENVIRONMENTS[location.hostname]) {
   faro = sdk.initializeFaro({
     url: COLLECTOR,
     app: { name: 'satisfy-gen', environment },
-    sessionTracking: { enabled: false },
+    // session tracking stays off (it would persist ids in storage); the per-page id satisfies the collector
+    sessionTracking: { enabled: false, session: { id: crypto.randomUUID() } },
     instrumentations: sdk.getWebInstrumentations({ captureConsole: false, enablePerformanceInstrumentation: false }),
     beforeSend: scrub,
   });
