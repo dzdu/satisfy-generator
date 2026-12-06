@@ -10,3 +10,4 @@ export * from './registry.js';
 export * from './sim.js';
 export * from './render.js';
 export * from './sfx.js';
+export * from './media.js';

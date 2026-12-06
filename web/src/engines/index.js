@@ -13,3 +13,4 @@ import './domino.js';
 import './pendulum.js';
 import './maze.js';
 import './strings.js';
+import './race/index.js';

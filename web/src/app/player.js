@@ -1,6 +1,7 @@
 /* The running simulation: seed, pause, the frame loop and auto-restart. */
-import { advance, makeSim, render } from '../core/index.js';
+import { ENG, advance, cardById, makeSim, media, render } from '../core/index.js';
 import { t as T } from '../i18n/i18n.js';
+import { follow, resetMusic } from './audio.js';
 import { $, status } from './dom.js';
 import { params, state } from './state.js';
 import { reportError } from './telemetry.js';
@@ -22,7 +23,11 @@ export function setPaused(p) {
 /** Starts the open scene again with the current seed. */
 export function restart() {
   try {
-    player.S = makeSim(state.cur, params(state.cur), player.seed);
+    const p = params(state.cur);
+    // scenes that size themselves to the recording (the marble race track) get the clip length; 0 = until the end
+    if (ENG[cardById(state.cur).eng].clip) p.clip = +$('recLen').value;
+    resetMusic();
+    player.S = makeSim(state.cur, p, player.seed);
     setPaused(false);
   } catch (e) {
     console.error(e);
@@ -45,6 +50,7 @@ function tick(ctx, dt) {
     }
   }
   render(ctx, player.S, state.G, true);
+  follow(player.S.leader, player.S.leader === undefined ? null : media.snd[player.S.leader]);
 }
 
 /** Runs the animation loop on canvas cv. */

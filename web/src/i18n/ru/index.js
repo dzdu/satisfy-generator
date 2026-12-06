@@ -10,6 +10,7 @@ import lasers from './lasers.js';
 import maze from './maze.js';
 import multipliers from './multipliers.js';
 import pendulum from './pendulum.js';
+import race from './race.js';
 import sand from './sand.js';
 import shaft from './shaft.js';
 import smash from './smash.js';
@@ -29,6 +30,7 @@ export default Object.freeze({
   ...maze,
   ...multipliers,
   ...pendulum,
+  ...race,
   ...sand,
   ...shaft,
   ...smash,
