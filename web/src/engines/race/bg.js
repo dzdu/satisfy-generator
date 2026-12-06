@@ -4,6 +4,7 @@
 import { H, TAU, W, mulberry } from '../../core/index.js';
 
 export const THEMES = [
+  ['sky', 'Blue sky'],
   ['space', 'Space'],
   ['city', 'Night city'],
   ['ocean', 'Under the sea'],
@@ -12,11 +13,22 @@ export const THEMES = [
 ];
 
 const SKY = {
+  sky: ['#7fd3f7', '#bfeaff'],
   space: ['#0b0a24', '#02010a'],
   city: ['#2a1145', '#0b0716'],
   ocean: ['#0c4a6e', '#04172a'],
   sunset: ['#ff9a62', '#5b2a6e'],
   lava: ['#3a0d08', '#0b0303'],
+};
+
+/** Obstacle colour per theme: solid black on the light sky, light shapes on the dark themes. */
+export const INK = {
+  sky: '#101014',
+  space: '#e9e6ff',
+  city: '#ffd9f4',
+  ocean: '#dff6ff',
+  sunset: '#2a1238',
+  lava: '#ffb27a',
 };
 
 /** Decorations for a track of the given height: [{x, y, s, k}] in "backdrop" coordinates. */
@@ -109,7 +121,26 @@ function lava(c, D, off, t) {
   }
 }
 
-const DRAW = { space: stars, city, ocean, sunset, lava };
+function clouds(c, D, off) {
+  c.fillStyle = 'rgba(255,255,255,.85)';
+  for (const d of D) {
+    const y = d.y - off * 0.6;
+    if (y < -150 || y > H + 150) continue;
+    const s = 0.6 + d.s;
+    for (const [dx, dy, rr] of [
+      [0, 0, 46],
+      [50, -22, 56],
+      [105, 0, 44],
+      [52, 14, 40],
+    ]) {
+      c.beginPath();
+      c.arc(d.x + dx * s, y + dy * s, rr * s, 0, TAU);
+      c.fill();
+    }
+  }
+}
+
+const DRAW = { sky: clouds, space: stars, city, ocean, sunset, lava };
 
 /** Paints the whole screen for `theme` with the camera at world y `cam`. */
 export function backdrop(c, S, theme) {

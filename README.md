@@ -11,7 +11,7 @@ Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose 
 - **Deterministic physics:** fixed 1/240 s timestep and seed. The same seed produces the same trajectory (**Replay**).
 - **Real-time audio generation:** sound is generated on the fly using WebAudio and included in the recording.
 - **Browser-based recording:** recorded directly in the browser using MediaRecorder (1080×1920 canvas, 60 fps).
-- **Marble race with your own media:** numbered balls rise through moving obstacles to a finish line while the camera follows the leader, over one of five backgrounds; chance picks the winner, and the track grows with the clip length (up to 2 minutes). Give each ball its own image (drawn inside it) and sound (played while that ball leads). Files stay in the browser and are not part of shared presets.
+- **Marble race with your own media:** after a 3-2-1 countdown in the start ring, the balls fall through a run of mixed, moving obstacle sections (bumpers, diamonds, teeth, sticks, a bowl, plinko, spinners, gates, and 28 silhouette traps such as a water wheel, a funnel or a windmill) to the finish; a rotation-speed slider sets how fast everything turns, and the "Death traps" box adds deadly ones (bear trap, flytrap, magnet …) that catch the balls that touch them while the camera follows the leader; chance picks the winner, and the track grows with the clip length (up to 2 minutes). Give each ball its own name, image (drawn inside it) and sound (only the leader's plays). Files stay in the browser and are not part of shared presets.
 - **Shareable presets:** share a preset as a link: `/?s=<encoded preset>#<scene>` on static hosting, or `/?p=<id>#<scene>` when the Go server is running.
 
 ## Architecture
@@ -129,7 +129,7 @@ Copyright 2026 dzdu
 - Детерминированная физика: фиксированный шаг 1/240 с и сид. Тот же сид даёт ту же траекторию («Повтор»).
 - Звук генерируется на лету через WebAudio и попадает в запись.
 - Запись идёт прямо в браузере (MediaRecorder, canvas 1080×1920, 60 fps).
-- Гонка шариков со своими файлами: шарики с номерами поднимаются к финишу сквозь движущиеся препятствия, камера следит за лидером, фон на выбор из пяти; победителя выбирает случай, а длина трассы растёт с длиной клипа (до 2 минут). Каждому шарику можно дать свою картинку (рисуется внутри) и звук (играет, пока этот шарик лидирует). Файлы остаются в браузере и в пресеты не попадают.
+- Гонка шариков со своими файлами: после отсчёта 3-2-1 в стартовом кольце шарики падают сквозь череду разных движущихся секций (отбойники, ромбы, зубья, палки, чаша, плинко, вертушки, ворота и 28 ловушек-силуэтов: колесо с ковшами, воронка, мельница…) к финишу; скорость вращения настраивается, а галочка «Смертельные ловушки» добавляет опасные (капкан, мухоловка, магнит…), которые ловят шарики, камера следит за лидером; победителя выбирает случай, а длина трассы растёт с длиной клипа (до 2 минут). Каждому шарику можно дать имя, картинку (рисуется внутри) и звук (играет только звук лидера). Файлы остаются в браузере и в пресеты не попадают.
 - Пресеты можно сохранить и поделиться ссылкой `/?p=<id>#<сцена>`.
 
 ## Устройство

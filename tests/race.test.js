@@ -1,4 +1,4 @@
-// Marble race invariants: every ball finishes, places are a permutation, the run is reproducible from its seed,
+// Marble race invariants: balls fall from the start ring to the finish below; every ball finishes, places are a permutation, the run is reproducible from its seed,
 // the winner varies with the seed, Random only touches the two counts, the track grows with the clip length, and
 // the melody names the leading ball (whose own sound the app plays instead, if the user gave one).
 // Run: node tests/race.test.js
@@ -47,10 +47,22 @@ for (const card of Z.CARDS.filter((c) => c.eng === 'race')) {
     const S = Z.run(card.id, { ...Z.params(card.id), clip }, 3, clip, (S, t) => {
       if (win === null && S.places.length) win = t;
     });
-    check(S.start > prev, `${card.id}: clip ${clip} s did not make a longer track`);
-    prev = S.start;
+    check(S.finish > prev, `${card.id}: clip ${clip} s did not make a longer track`);
+    prev = S.finish;
     check(win !== null && win > clip * 0.25, `${card.id}: clip ${clip} s, winner at ${win && win.toFixed(1)} s`);
   }
+  // death traps: someone always finishes, the caught ones are out, nobody is both
+  for (let s = 1; s <= 4; s++) {
+    const S = Z.run(card.id, { ...Z.params(card.id), n: 8, death: true, clip: 30 }, s, 80);
+    check(S.places.length >= 1, `${card.id} death seed ${s}: nobody finished`);
+    check(S.places.length + S.out.length === 8, `${card.id} death seed ${s}: ${S.places.length}+${S.out.length} of 8`);
+    check(!S.out.some((k) => S.places.includes(k)), `${card.id} death seed ${s}: a caught ball finished`);
+  }
+  // rotation speed 0 stops every turning part; 10 still finishes
+  const still = Z.makeSim(card.id, { ...Z.params(card.id), spin: 0 }, 2, true);
+  check(!still.obs.some((o) => o.spin || (o.rock && o.w)), `${card.id}: rotation speed 0 still turns`);
+  const fast = Z.run(card.id, { ...Z.params(card.id), spin: 10, clip: 30 }, 2, 70);
+  check(fast.places.length === fast.balls.length, `${card.id}: rotation speed 10, not all finished`);
   // melody notes carry the leading ball's index
   const S = Z.makeSim(card.id, Z.params(card.id), 9, true),
     who = new Set();
