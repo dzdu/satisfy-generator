@@ -1,6 +1,7 @@
 /* Marble race: the track and its obstacles. The track is taller than the screen: balls rise from the start at the
    bottom to the finish line at the top (world y = FINISH) while the camera follows the leader. Its length grows with
-   the clip length the user picked, so the race fills the recording. `per` is obstacles per screen height.
+   the clip length the user picked, so the race fills the recording. `per` is obstacles per screen height; the
+   slider sets a density level 1-10 that maps into each variant's own range.
    Nothing stands still: pegs sway, spinners turn, ramps rock, bumpers glide, gate openings slide. */
 import { TAU, clamp, rnd, rr } from '../../core/index.js';
 
@@ -11,10 +12,25 @@ export const SCREEN = 1920;
 const MARGIN = 360; // free space after the start and before the finish
 
 /** Average climb speed of the leader per variant, px/s (measured), to size the track for a target time. */
-const SPEED = { pegs: 410, spin: 500, zigzag: 270, bump: 350, gates: 215 };
+const SPEED = { pegs: 410, spin: 500, zigzag: 270, bump: 380, gates: 215 };
 
-/** Track length in px for variant v so the winner arrives after about `secs` seconds. */
-export const trackLength = (v, secs) => Math.round(clamp((SPEED[v] || 400) * secs, SCREEN, 40000));
+/** How much slower (per level above 5) or faster (below) the climb gets with obstacle density, measured. */
+const SLOW = { pegs: 0.06, spin: 0.03, zigzag: 0.05, bump: 0.05, gates: 0.04 };
+
+/** Obstacles per screen height per variant at density level 1 and 10 (the slider is a level, 1-10). */
+export const DENSITY = { pegs: [8, 24], spin: [2, 6], zigzag: [2, 4], bump: [3, 8], gates: [2, 4] };
+
+/** Obstacles per screen for variant v at density level lvl (1-10). */
+export function perScreen(v, lvl) {
+  const [lo, hi] = DENSITY[v] || DENSITY.pegs;
+  return lo + ((hi - lo) * (clamp(lvl, 1, 10) - 1)) / 9;
+}
+
+/** Track length in px for variant v at density level lvl so the winner arrives after about `secs` seconds. */
+export function trackLength(v, secs, lvl = 5) {
+  const speed = (SPEED[v] || 400) * (1 - (SLOW[v] ?? 0.05) * (lvl - 5));
+  return Math.round(clamp(speed * secs, SCREEN * 1.3, 40000));
+}
 
 /** Ball radius for n balls: big when few. */
 export const ballR = (n) => clamp(92 - n * 4, 46, 80);
@@ -104,9 +120,9 @@ function gates(per, top, bot, r) {
 
 const MAKE = { pegs, spin: spinners, zigzag: ramps, bump: bumpers, gates };
 
-/** Obstacles of variant v at `per` per screen between the finish and the start row at `start`. */
-export function layout(v, per, start, r) {
-  return (MAKE[v] || pegs)(per, FINISH + MARGIN, start - MARGIN, r);
+/** Obstacles of variant v at density level lvl between the finish and the start row at `start`. */
+export function layout(v, lvl, start, r) {
+  return (MAKE[v] || pegs)(perScreen(v, lvl), FINISH + MARGIN, start - MARGIN, r);
 }
 
 /** Moves every obstacle to time t (positions are a pure function of t, so replays are exact) and stores its

@@ -8,13 +8,10 @@ import { THEMES } from './bg.js';
 import { count, done, init, step } from './engine.js';
 import { draw } from './draw.js';
 
-/** Obstacles per screen height per variant: [min, max] for Random. */
-export const OBS = { pegs: [8, 30], spin: [2, 6], zigzag: [2, 4], bump: [3, 8], gates: [2, 4] };
-
 const E = {
   interp: true,
   clip: true,
-  params: [R_('n', 'Balls', 2, 12, 1), R_('obs', 'Obstacles per screen', 2, 30, 1), S_('theme', 'Background', THEMES)],
+  params: [R_('n', 'Balls', 2, 12, 1), R_('obs', 'Obstacles', 1, 10, 1), S_('theme', 'Backdrop', THEMES)],
   init,
   step,
   done,
@@ -22,12 +19,11 @@ const E = {
   draw,
   // Random changes only the two counts; who wins is up to the seed
   randomize(card, rng, cur = card.def) {
-    const [lo, hi] = OBS[card.def.v];
     return {
       ...card.def,
       theme: cur.theme || card.def.theme,
       n: 3 + Math.floor(rng() * 8),
-      obs: lo + Math.floor(rng() * (hi - lo + 1)),
+      obs: 1 + Math.floor(rng() * 10),
     };
   },
 };
@@ -39,7 +35,7 @@ register('race', E, [
     name: 'Peg Race',
     desc: 'Numbered balls rise through a board of pegs to the finish line. Pure chance decides who wins.',
     thumb: 3,
-    def: { v: 'pegs', n: 6, obs: 16, theme: 'space' },
+    def: { v: 'pegs', n: 6, obs: 5, theme: 'space' },
   },
   {
     id: 'racespin',
@@ -47,7 +43,7 @@ register('race', E, [
     name: 'Spinner Race',
     desc: 'Rotating bars swat the balls left and right on their way up.',
     thumb: 3,
-    def: { v: 'spin', n: 6, obs: 4, theme: 'city' },
+    def: { v: 'spin', n: 6, obs: 5, theme: 'city' },
   },
   {
     id: 'racezigzag',
@@ -55,7 +51,7 @@ register('race', E, [
     name: 'Zigzag Race',
     desc: 'Ramps from alternating walls send the balls back and forth as they climb.',
     thumb: 4,
-    def: { v: 'zigzag', n: 6, obs: 3, theme: 'ocean' },
+    def: { v: 'zigzag', n: 6, obs: 5, theme: 'ocean' },
   },
   {
     id: 'racebump',
@@ -71,6 +67,6 @@ register('race', E, [
     name: 'Gate Race',
     desc: 'Walls with sliding gaps: a ball must reach the opening at the right moment to rise.',
     thumb: 4,
-    def: { v: 'gates', n: 6, obs: 3, theme: 'lava' },
+    def: { v: 'gates', n: 6, obs: 5, theme: 'lava' },
   },
 ]);

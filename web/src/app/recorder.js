@@ -47,6 +47,7 @@ function showResult(chunks, mime) {
 
 function setRecording(on) {
   player.recording = on;
+  $('recLen').disabled = on; // the race track's length follows it: no restarts mid-recording
   $('bRec').textContent = T(on ? '■ Stop' : '● Record');
   $('bRec').classList.toggle('on', on);
 }

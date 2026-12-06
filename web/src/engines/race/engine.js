@@ -37,8 +37,10 @@ export function init(S, p) {
   const n = p.n;
   const r = ballR(n);
   const clip = +p.clip || DEFAULT_CLIP;
-  S.target = clamp(clip * 0.65, 8, 80); // s until the winner arrives, so the finish is in the clip
-  S.start = FINISH + trackLength(p.v, S.target);
+  // s until the winner arrives, so the finish (and most of the podium) is in the clip; gates and bumpers scatter the
+  // field more, so they finish earlier
+  S.target = clamp(clip * (p.v === 'gates' || p.v === 'bump' ? 0.55 : 0.65), 8, 80);
+  S.start = FINISH + trackLength(p.v, S.target, p.obs);
   S.obs = layout(p.v, p.obs, S.start, r);
   place(S.obs, 0);
   S.places = []; // ball indices in finishing order
@@ -196,7 +198,7 @@ export function step(S, p, h) {
   const live = S.balls.filter((b) => !b.done);
   const bottom = S.start + 260;
   // once someone has won, the rest hurry up so the podium fills before the clip ends
-  const hurry = S.places.length ? 1.8 : 1;
+  const hurry = S.places.length ? 2.2 : 1;
   for (const b of live) {
     b.vy -= RISE * hurry * h;
     if (b.vy < -UP_MAX * hurry) b.vy += (-UP_MAX * hurry - b.vy) * Math.min(1, h * 6);
