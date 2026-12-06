@@ -1,4 +1,4 @@
-// Marble race invariants: every ball finishes, places are a permutation, the run is reproducible from its seed,
+// Marble race invariants: balls fall from the start ring to the finish below; every ball finishes, places are a permutation, the run is reproducible from its seed,
 // the winner varies with the seed, Random only touches the two counts, the track grows with the clip length, and
 // the melody names the leading ball (whose own sound the app plays instead, if the user gave one).
 // Run: node tests/race.test.js
@@ -47,8 +47,8 @@ for (const card of Z.CARDS.filter((c) => c.eng === 'race')) {
     const S = Z.run(card.id, { ...Z.params(card.id), clip }, 3, clip, (S, t) => {
       if (win === null && S.places.length) win = t;
     });
-    check(S.start > prev, `${card.id}: clip ${clip} s did not make a longer track`);
-    prev = S.start;
+    check(S.finish > prev, `${card.id}: clip ${clip} s did not make a longer track`);
+    prev = S.finish;
     check(win !== null && win > clip * 0.25, `${card.id}: clip ${clip} s, winner at ${win && win.toFixed(1)} s`);
   }
   // melody notes carry the leading ball's index

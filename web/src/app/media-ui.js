@@ -1,7 +1,7 @@
-/* "Your balls" panel for the marble race: an image and a sound per ball (ball 1 ↔ image 1 ↔ sound 1 …).
+/* "Your balls" panel for the marble race: a name, an image and a sound per ball (ball 1 ↔ image 1 ↔ sound 1 …).
    Files never leave the browser: images become ImageBitmaps drawn inside the balls, sounds are decoded into
-   AudioBuffers played when that ball hits something. They last until the page is closed. */
-import { ENG, cardById, pal, setImage, setSound } from '../core/index.js';
+   AudioBuffers; only the leading ball's sound plays. They last until the page is closed. */
+import { ENG, cardById, media, pal, setImage, setName, setSound } from '../core/index.js';
 import { t as T } from '../i18n/i18n.js';
 import { decodeAudio } from './audio.js';
 import { $, esc, status } from './dom.js';
@@ -21,11 +21,13 @@ function row(k, n) {
   return (
     `<div class="mrow" data-k="${k}">` +
     `<span class="mball" style="background:${col}">${k + 1}</span>` +
+    `<input class="mtext" type="text" maxlength="16" data-k="${k}" value="${esc(media.name[k] || '')}" ` +
+    `placeholder="${esc(T('Name'))}" aria-label="${esc(T('Name'))}">` +
     `<label class="btn ghost mfile">${esc(img ? T('Image ✓') : T('Image'))}` +
     `<input type="file" accept="image/*" data-kind="img" data-k="${k}" hidden></label>` +
     `<label class="btn ghost mfile">${esc(snd ? T('Sound ✓') : T('Sound'))}` +
     `<input type="file" accept="audio/*" data-kind="snd" data-k="${k}" hidden></label>` +
-    (img || snd
+    (img || snd || media.name[k]
       ? `<button class="btn ghost mclear" data-k="${k}" title="${esc(T('Clear'))}">✕</button>` +
         `<span class="mname">${esc([img, snd].filter(Boolean).join(' · '))}</span>`
       : '') +
@@ -56,6 +58,7 @@ async function load(input) {
 function clear(k) {
   setImage(k, null);
   setSound(k, null);
+  setName(k, null);
   names.img[k] = names.snd[k] = undefined;
   buildMedia();
 }
@@ -69,8 +72,9 @@ export function buildMedia() {
   if (box.hidden) return;
   const n = params(card.id).n ?? ENG[card.eng].params.find((d) => d.k === 'n')?.min ?? 0;
   box.innerHTML =
-    `<h3>${esc(T('Your balls'))}</h3><p class="pdesc">${esc(T('An image and a sound for each ball: the sound of the leading ball plays. The track is as long as the clip length. Files stay in your browser.'))}</p>` +
+    `<h3>${esc(T('Your balls'))}</h3><p class="pdesc">${esc(T('A name, an image and a sound for each ball: only the leading ball’s sound plays. The track is as long as the clip length. Files stay in your browser.'))}</p>` +
     Array.from({ length: n }, (_, k) => row(k, n)).join('');
   for (const el of box.querySelectorAll('input[type=file]')) el.onchange = () => load(el);
+  for (const el of box.querySelectorAll('.mtext')) el.oninput = () => setName(+el.dataset.k, el.value);
   for (const el of box.querySelectorAll('.mclear')) el.onclick = () => clear(+el.dataset.k);
 }
