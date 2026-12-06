@@ -14,13 +14,12 @@ const names = { img: [], snd: [] }; // file names, for the labels
 
 const supported = (card) => card.eng === 'race';
 
-function row(k, n) {
-  const col = pal('rainbow', n > 1 ? k / n : 0);
+function row(k) {
   const img = names.img[k];
   const snd = names.snd[k];
   return (
     `<div class="mrow" data-k="${k}">` +
-    `<span class="mball" style="background:${col}">${k + 1}</span>` +
+    `<span class="mball">${k + 1}</span>` +
     `<input class="mtext" type="text" maxlength="16" data-k="${k}" value="${esc(media.name[k] || '')}" ` +
     `placeholder="${esc(T('Name'))}" aria-label="${esc(T('Name'))}">` +
     `<label class="btn ghost mfile">${esc(img ? T('Image ✓') : T('Image'))}` +
@@ -73,7 +72,10 @@ export function buildMedia() {
   const n = params(card.id).n ?? ENG[card.eng].params.find((d) => d.k === 'n')?.min ?? 0;
   box.innerHTML =
     `<h3>${esc(T('Your balls'))}</h3><p class="pdesc">${esc(T('A name, an image and a sound for each ball: only the leading ball’s sound plays. The track is as long as the clip length. Files stay in your browser.'))}</p>` +
-    Array.from({ length: n }, (_, k) => row(k, n)).join('');
+    Array.from({ length: n }, (_, k) => row(k)).join('');
+  // The colour is set through CSSOM: the page's CSP blocks inline style attributes.
+  for (const el of box.querySelectorAll('.mball'))
+    el.style.background = pal('rainbow', n > 1 ? (+el.textContent - 1) / n : 0);
   for (const el of box.querySelectorAll('input[type=file]')) el.onchange = () => load(el);
   for (const el of box.querySelectorAll('.mtext')) el.oninput = () => setName(+el.dataset.k, el.value);
   for (const el of box.querySelectorAll('.mclear')) el.onclick = () => clear(+el.dataset.k);
