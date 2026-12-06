@@ -6,11 +6,12 @@
 
 Physics-based, highly satisfying animations for Shorts / Reels / TikTok: choose a scene, tweak the parameters (or hit **Random**), and record a vertical 1080×1920 video with sound.
 
-**57 scenes in 14 modes:** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow · Sand · Dominoes · Pendulums · Maze · String art. The UI is in English, with a Russian switch (EN / RU).
+**62 scenes in 15 modes:** Rings · Cascade · Traps · Multipliers · Glass · Shaft · Smash · Lasers · Grow · Sand · Dominoes · Pendulums · Maze · String art · Marble race. The UI is in English, with a Russian switch (EN / RU).
 
 - **Deterministic physics:** fixed 1/240 s timestep and seed. The same seed produces the same trajectory (**Replay**).
 - **Real-time audio generation:** sound is generated on the fly using WebAudio and included in the recording.
 - **Browser-based recording:** recorded directly in the browser using MediaRecorder (1080×1920 canvas, 60 fps).
+- **Marble race with your own media:** numbered balls rise through moving obstacles to a finish line while the camera follows the leader, over one of five backgrounds; chance picks the winner, and the track grows with the clip length (up to 2 minutes). Give each ball its own image (drawn inside it) and sound (played while that ball leads). Files stay in the browser and are not part of shared presets.
 - **Shareable presets:** share a preset as a link: `/?s=<encoded preset>#<scene>` on static hosting, or `/?p=<id>#<scene>` when the Go server is running.
 
 ## Architecture
@@ -122,12 +123,13 @@ Copyright 2026 dzdu
 Физические «залипательные» анимации для Shorts / Reels / TikTok: выбираешь сцену,
 крутишь параметры (или жмёшь «Рандом») и записываешь вертикальное видео 1080×1920 со звуком.
 
-**57 сцен в 14 режимах:** Кольца · Каскад · Ловушки · Множители · Стекло · Шахта · Разбивашка · Лазеры ·
-Рост · Песок · Домино · Маятники · Лабиринт · Нитяная графика.
+**62 сцены в 15 режимах:** Кольца · Каскад · Ловушки · Множители · Стекло · Шахта · Разбивашка · Лазеры ·
+Рост · Песок · Домино · Маятники · Лабиринт · Нитяная графика · Гонка шариков.
 
 - Детерминированная физика: фиксированный шаг 1/240 с и сид. Тот же сид даёт ту же траекторию («Повтор»).
 - Звук генерируется на лету через WebAudio и попадает в запись.
 - Запись идёт прямо в браузере (MediaRecorder, canvas 1080×1920, 60 fps).
+- Гонка шариков со своими файлами: шарики с номерами поднимаются к финишу сквозь движущиеся препятствия, камера следит за лидером, фон на выбор из пяти; победителя выбирает случай, а длина трассы растёт с длиной клипа (до 2 минут). Каждому шарику можно дать свою картинку (рисуется внутри) и звук (играет, пока этот шарик лидирует). Файлы остаются в браузере и в пресеты не попадают.
 - Пресеты можно сохранить и поделиться ссылкой `/?p=<id>#<сцена>`.
 
 ## Устройство

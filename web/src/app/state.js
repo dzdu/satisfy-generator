@@ -36,6 +36,7 @@ export const MODE_NAMES = {
   pendulum: 'Pendulums',
   maze: 'Maze',
   strings: 'String art',
+  race: 'Marble race',
 };
 
 /** cur: open card id; P: card id → saved params (a Map, so ids from the URL or storage never touch object

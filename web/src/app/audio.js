@@ -56,3 +56,56 @@ export function blip(i, vol = 0.12) {
 
 /** Audio tracks for the recorder (empty when there is no audio). */
 export const audioTracks = () => (dest ? dest.stream.getAudioTracks() : []);
+
+/** Decodes an uploaded sound file (ArrayBuffer) into an AudioBuffer; needs the audio context (a user gesture). */
+export function decodeAudio(data) {
+  ensureAudio();
+  if (!ac) return Promise.reject(new Error('no audio'));
+  return ac.decodeAudioData(data);
+}
+
+const FADE = 0.25; // s crossfade when the lead changes
+const MUSIC_VOL = 0.7;
+let music = null; // { k, buf, s, g, t0, off }: the leader's sound, looping
+const offsets = new Map(); // ball index → where its sound stopped, so it resumes there when the ball leads again
+
+function stopMusic() {
+  if (!music) return;
+  const now = ac.currentTime;
+  offsets.set(music.k, (music.off + now - music.t0) % music.buf.duration);
+  music.g.gain.cancelScheduledValues(now);
+  music.g.gain.setValueAtTime(music.g.gain.value, now);
+  music.g.gain.linearRampToValueAtTime(0, now + FADE);
+  music.s.stop(now + FADE + 0.02);
+  music = null;
+}
+
+/** Keeps the leader's own sound playing: ball k with buffer buf (null: silence). Called every frame; a change of
+    leader crossfades to the new one, which carries on where it stopped last time. */
+export function follow(k, buf) {
+  if (!ac) return;
+  if (!buf || !gate()) {
+    stopMusic();
+    return;
+  }
+  if (music && music.k === k && music.buf === buf) return;
+  stopMusic();
+  const now = ac.currentTime;
+  const s = ac.createBufferSource();
+  const g = ac.createGain();
+  s.buffer = buf;
+  s.loop = true;
+  const off = (offsets.get(k) || 0) % buf.duration;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(MUSIC_VOL, now + FADE);
+  s.connect(g);
+  g.connect(master);
+  s.start(now, off);
+  music = { k, buf, s, g, t0: now, off };
+}
+
+/** Forgets where each ball's sound stopped (a new race starts them from the beginning). */
+export function resetMusic() {
+  if (ac) stopMusic();
+  offsets.clear();
+}

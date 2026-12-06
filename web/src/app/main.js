@@ -1,6 +1,6 @@
 /* Entry point: registers the engines and wires the page to the app modules. */
 import '../engines/index.js';
-import { CARDS, setSfx } from '../core/index.js';
+import { CARDS, ENG, cardById, media, setSfx } from '../core/index.js';
 import { setLang } from '../i18n/i18n.js';
 import { detectApi } from './api.js';
 import { blip, ensureAudio, setGate } from './audio.js';
@@ -35,6 +35,8 @@ function wireButtons() {
   $('bRec').onclick = recorder.toggle;
   $('bMp4').onclick = recorder.toMp4;
   $('bShare').onclick = share;
+  // the race track's length follows the clip length, so a new length means a new race
+  $('recLen').onchange = () => ENG[cardById(state.cur).eng].clip && restart();
   for (const b of document.querySelectorAll('.lang .mode')) {
     b.onclick = () => {
       setLang(b.dataset.lang);
@@ -54,7 +56,8 @@ function init() {
   const h = location.hash.slice(1);
   if (isCard(h)) state.cur = h;
   if (!isCard(state.cur)) state.cur = CARDS[0].id;
-  setSfx(blip);
+  // a note for ball `who` is silent when that ball has the user's own sound: it plays as the leader's music instead
+  setSfx((i, vol, who) => (who !== undefined && media.snd[who] ? undefined : blip(i, vol)));
   setGate(() => state.G.sound && !player.paused);
   wireButtons();
   applyLang();

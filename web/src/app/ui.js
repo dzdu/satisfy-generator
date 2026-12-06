@@ -3,6 +3,7 @@ import { CARDS, CY, ENG, advance, cardById, makeSim, mulberry, rr } from '../cor
 import { t as T, applyStatic, getLang } from '../i18n/i18n.js';
 import { ensureAudio } from './audio.js';
 import { $, esc } from './dom.js';
+import { buildMedia } from './media-ui.js';
 import { player, randomSeed, restart } from './player.js';
 import { GPARAMS, MODE_NAMES, params, save, state } from './state.js';
 import { track } from './telemetry.js';
@@ -110,12 +111,14 @@ export function buildControls() {
       if (!state.P.has(state.cur)) state.P.set(state.cur, {});
       state.P.get(state.cur)[d.k] = readInput(el, d);
       if (d.t === 'r') $(`o-p-${d.k}`).textContent = fmt(el.value, d.s);
+      if (d.k === 'n') buildMedia();
       save();
       clearTimeout(restartTimer);
       restartTimer = setTimeout(restart, RESTART_DEBOUNCE);
     };
   }
   for (const el of document.querySelectorAll('.card')) el.setAttribute('aria-pressed', el.dataset.id === state.cur);
+  buildMedia();
 }
 
 /** Scrolls the card strip (not the page) so the open scene's card is visible. */
@@ -171,7 +174,10 @@ export function randomize() {
   track('randomize', { scene: card.id });
   const eng = ENG[card.eng];
   player.seed = randomSeed();
-  state.P.set(state.cur, eng.randomize ? eng.randomize(card, mulberry(player.seed ^ 0x5bd1e995)) : genericRandom(card));
+  state.P.set(
+    state.cur,
+    eng.randomize ? eng.randomize(card, mulberry(player.seed ^ 0x5bd1e995), params(state.cur)) : genericRandom(card),
+  );
   save();
   buildControls();
   restart();
