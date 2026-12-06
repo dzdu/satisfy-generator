@@ -7,6 +7,7 @@ import { t as tr } from '../../i18n/i18n.js';
 import { INK, backdrop } from './bg.js';
 import { COUNTDOWN, SLOPE, nameOf } from './engine.js';
 import { RING, SCREEN, X0, X1 } from './sections.js';
+import { drawTrap } from './sprites.js';
 
 const FONT = 'Manrope, system-ui, sans-serif';
 
@@ -65,6 +66,9 @@ function obstacles(c, S, ink) {
       const r = o.x + o.open / 2;
       line(c, X0, o.y - (l - X0) * SLOPE, l, o.y, o.bw);
       line(c, r, o.y, X1, o.y - (X1 - r) * SLOPE, o.bw);
+    } else if (o.kind === 't') {
+      drawTrap(c, o, ink);
+      c.fillStyle = ink;
     } else if (o.kind === 'p') {
       c.beginPath();
       o.P.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
@@ -150,10 +154,12 @@ function ball(c, S, b) {
     c.arc(0, 0, r * 1.45, 0, TAU);
     c.fill();
   }
+  if (b.out) c.globalAlpha = 0.55; // caught by a death trap
   face(c, b, r);
   c.restore();
   const name = media.name[b.k];
-  if (b.done) label(c, b.place === 0 ? '👑' : String(b.place + 1), b.x, b.y - r - 12, Math.round(r * 0.8));
+  if (b.out) label(c, '💀', b.x, b.y - r - 8, Math.round(r * 0.9));
+  else if (b.done) label(c, b.place === 0 ? '👑' : String(b.place + 1), b.x, b.y - r - 12, Math.round(r * 0.8));
   else if (name) label(c, name, b.x, b.y - r - 12, 34);
 }
 

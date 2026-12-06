@@ -51,6 +51,18 @@ for (const card of Z.CARDS.filter((c) => c.eng === 'race')) {
     prev = S.finish;
     check(win !== null && win > clip * 0.25, `${card.id}: clip ${clip} s, winner at ${win && win.toFixed(1)} s`);
   }
+  // death traps: someone always finishes, the caught ones are out, nobody is both
+  for (let s = 1; s <= 4; s++) {
+    const S = Z.run(card.id, { ...Z.params(card.id), n: 8, death: true, clip: 30 }, s, 80);
+    check(S.places.length >= 1, `${card.id} death seed ${s}: nobody finished`);
+    check(S.places.length + S.out.length === 8, `${card.id} death seed ${s}: ${S.places.length}+${S.out.length} of 8`);
+    check(!S.out.some((k) => S.places.includes(k)), `${card.id} death seed ${s}: a caught ball finished`);
+  }
+  // rotation speed 0 stops every turning part; 10 still finishes
+  const still = Z.makeSim(card.id, { ...Z.params(card.id), spin: 0 }, 2, true);
+  check(!still.obs.some((o) => o.spin || (o.rock && o.w)), `${card.id}: rotation speed 0 still turns`);
+  const fast = Z.run(card.id, { ...Z.params(card.id), spin: 10, clip: 30 }, 2, 70);
+  check(fast.places.length === fast.balls.length, `${card.id}: rotation speed 10, not all finished`);
   // melody notes carry the leading ball's index
   const S = Z.makeSim(card.id, Z.params(card.id), 9, true),
     who = new Set();

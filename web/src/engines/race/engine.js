@@ -5,6 +5,7 @@
 import { TAU, arcHit, burst, clamp, collideAll, media, pal, pointHit, reflect, rnd, rr } from '../../core/index.js';
 import { t as tr } from '../../i18n/i18n.js';
 import { decor } from './bg.js';
+import { trapHit } from './traps.js';
 import { POOLS, RING, SCREEN, TRACK_TOP, X0, X1, ballR, build, place, span } from './sections.js';
 
 export const COUNTDOWN = 3; // s in the ring before it opens
@@ -15,6 +16,7 @@ const E = 0.5; // bounciness
 const STUCK_T = 2.5; // s without falling STUCK_DY px means stuck (or crawling)
 const STUCK_DY = 260;
 const BEAT = 0.2; // s per note of the leader's tune
+export const DEFAULT_SPIN = 4; // the rotation speed setting the obstacles' turning speeds are tuned for
 const DEFAULT_CLIP = 45; // s, when the clip runs until the scene ends
 const RING_EXIT = 0.8; // s from the start signal until the leader is out of the ring (measured)
 const GAP = { c: Math.PI / 2, h: 0.5 }; // the ring's opening, at the bottom
@@ -43,13 +45,17 @@ export function init(S, p) {
   // s from the start signal until the winner arrives, so the finish and most of the podium are in the clip
   S.target = clamp(clip * 0.72 - COUNTDOWN, 6, 90);
   const lvl = clamp(+p.obs || 5, 1, 10);
-  const t = build(POOLS[p.v] || POOLS.sky, S.target - RING_EXIT, r, lvl);
+  const t = build(POOLS[p.v] || POOLS.sky, S.target - RING_EXIT, r, lvl, {
+    death: !!p.death,
+    turn: (p.spin ?? DEFAULT_SPIN) / DEFAULT_SPIN,
+  });
   S.obs = t.obs;
   S.sections = t.sections;
   S.finish = t.finish;
   place(S.obs, 0);
   S.win = [0, 0];
   S.places = [];
+  S.out = []; // balls caught by death traps, in order
   S.endT = 0;
   S.beat = 0;
   S.step = 0;
@@ -100,7 +106,7 @@ function seg(b, o, x1, y1, x2, y2, w) {
   carry(b, (o.vx || 0) - (o.av || 0) * (cy - o.y), (o.vy || 0) + (o.av || 0) * (cx - o.x));
 }
 
-function hitObstacle(b, o) {
+function hitObstacle(S, b, o) {
   if (o.kind === 'c') {
     if (Math.abs(b.y - o.y) < b.r + o.r && pointHit(b, o.x, o.y, o.r, E)) carry(b, o.vx || 0, 0);
   } else if (o.kind === 'b') {
@@ -112,6 +118,13 @@ function hitObstacle(b, o) {
     const r = o.x + o.open / 2;
     seg(b, o, X0, o.y - (l - X0) * SLOPE, l, o.y, o.bw);
     seg(b, o, r, o.y, X1, o.y - (X1 - r) * SLOPE, o.bw);
+  } else if (o.kind === 't') {
+    const touched = trapHit(b, o, (px, py, pr) => {
+      if (!pointHit(b, px, py, pr, E)) return false;
+      carry(b, (o.vx || 0) - (o.av || 0) * (py - o.y), (o.av || 0) * (px - o.x));
+      return true;
+    });
+    if (touched && o.t.death) capture(S, b, o);
   } else if (o.kind === 'p') {
     if (Math.abs(b.y - o.y) > b.r + 200) return;
     const P = o.P;
@@ -121,6 +134,31 @@ function hitObstacle(b, o) {
       seg(b, o, x1, y1, x2, y2, 0);
     }
   }
+}
+
+/** A death trap catches ball b (it stays stuck to the trap, out of the race), unless b is the last one racing. */
+function capture(S, b, o) {
+  if (S.balls.filter((x) => !x.done).length <= 1) return;
+  b.done = true;
+  b.out = true;
+  b.trap = o;
+  const dx = b.x - o.x;
+  const dy = b.y - o.y;
+  const c = Math.cos(-o.a);
+  const s = Math.sin(-o.a);
+  [b.lx, b.ly] = [dx * c - dy * s, dx * s + dy * c];
+  b.vx = b.vy = 0;
+  b.tr = [];
+  S.out.push(b.k);
+}
+
+/** Caught balls ride along with their trap. */
+function ride(b) {
+  const o = b.trap;
+  const c = Math.cos(o.a);
+  const s = Math.sin(o.a);
+  b.x = o.x + b.lx * c - b.ly * s;
+  b.y = o.y + b.lx * s + b.ly * c;
 }
 
 function walls(b) {
@@ -234,7 +272,8 @@ export function step(S, p, h) {
     b.ang += (b.vx / b.r) * h;
     if (b.y < TRACK_TOP) arcHit(b, RING.x, RING.y, RING.R, RING.th, 0, open ? [GAP] : [], open ? E : 1);
     if (b.ghost > 0) b.ghost -= h;
-    else for (let i = i0; i < i1; i++) if (Math.abs(S.obs[i].y - b.y) < 450) hitObstacle(b, S.obs[i]);
+    else for (let i = i0; i < i1 && !b.done; i++) if (Math.abs(S.obs[i].y - b.y) < 450) hitObstacle(S, b, S.obs[i]);
+    if (b.done) continue;
     walls(b);
     if (open) unstick(b, h);
     b.tr.push(b.x, b.y);
@@ -244,7 +283,8 @@ export function step(S, p, h) {
   collideAll(live, E);
   camera(S, h);
   melody(S, h);
-  if (S.places.length === S.balls.length || S.t > COUNTDOWN + S.target * 1.7 + 10) S.endT += h;
+  for (const b of S.balls) if (b.out) ride(b);
+  if (S.places.length + S.out.length === S.balls.length || S.t > COUNTDOWN + S.target * 1.7 + 10) S.endT += h;
 }
 
 export const done = (S) => S.endT > 2.5;

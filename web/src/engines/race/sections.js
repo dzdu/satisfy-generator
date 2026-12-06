@@ -4,6 +4,7 @@
    An obstacle is a circle, a filled polygon or a thick bar, placed around its centre (x0, y0) and moved by `place()`:
    sway sideways (gates: their opening slides), bob up and down, rock or spin. `lvl` (1-10) is the obstacle density. */
 import { TAU, clamp, rnd, rr } from '../../core/index.js';
+import { traps } from './traps.js';
 
 export const X0 = 30; // inner side walls
 export const X1 = 1050;
@@ -49,7 +50,7 @@ function diamonds(top, h, r, lvl) {
   for (let y = top + dh / 2, row = 0; y < top + h - dh / 2; y += dh + 2 * r + 40, row++) {
     if (row % 2) {
       out.push({ ...d(X0, y, dw), ...sway(0) }, { ...d(X1, y, dw), ...sway(0) });
-    } else out.push({ ...d(MID, y, dw), ...sway(rr(40, 90), 0.4, 0.8) });
+    } else out.push({ ...d(MID, y, dw * 0.85), ...sway(rr(40, 80), 0.4, 0.8), spin: rr(0.3, 0.7) * sign() });
   }
   return out;
 }
@@ -173,30 +174,41 @@ function gates(top, h, r, lvl) {
 
 /** Which sections each card's track is built from (picked in a seeded order, never twice in a row). */
 export const POOLS = {
-  sky: ['bumps', 'diamonds', 'teeth', 'sticks', 'bowl', 'plinko', 'spinners', 'gates'],
-  plinko: ['plinko', 'bumps', 'sticks', 'teeth', 'gates'],
-  diamond: ['diamonds', 'bowl', 'bumps', 'sticks', 'spinners'],
-  spin: ['spinners', 'teeth', 'gates', 'bowl', 'plinko'],
-  lava: ['gates', 'diamonds', 'plinko', 'spinners', 'bumps', 'teeth'],
+  sky: ['bumps', 'diamonds', 'teeth', 'sticks', 'bowl', 'plinko', 'spinners', 'gates', 'traps'],
+  plinko: ['plinko', 'bumps', 'sticks', 'teeth', 'gates', 'traps'],
+  diamond: ['diamonds', 'bowl', 'bumps', 'sticks', 'spinners', 'traps'],
+  spin: ['spinners', 'teeth', 'gates', 'bowl', 'plinko', 'traps'],
+  lava: ['gates', 'diamonds', 'plinko', 'spinners', 'bumps', 'teeth', 'traps'],
 };
 
-export const MAKERS = { bumps, diamonds, teeth, sticks, bowl, plinko, spinners, gates };
+export const MAKERS = { bumps, diamonds, teeth, sticks, bowl, plinko, spinners, gates, traps };
 const HEIGHT = {
-  bumps: 1500,
-  diamonds: 1600,
-  teeth: 1500,
-  sticks: 1500,
-  bowl: 1500,
-  plinko: 1800,
-  spinners: 1500,
-  gates: 1400,
+  bumps: 950,
+  diamonds: 1000,
+  teeth: 950,
+  sticks: 950,
+  bowl: 1300,
+  plinko: 1100,
+  spinners: 950,
+  gates: 900,
+  traps: 1000,
 };
 /** Seconds the leader takes through each kind at density 5 (measured), to size the track for the clip. */
-const TIME = { bumps: 4.3, diamonds: 3.1, teeth: 4.4, sticks: 4.4, bowl: 3.7, plinko: 7.7, spinners: 3.1, gates: 5.5 };
+const TIME = {
+  bumps: 2.7,
+  diamonds: 1.7,
+  teeth: 2.9,
+  sticks: 2.7,
+  bowl: 3.6,
+  plinko: 3.6,
+  spinners: 2.3,
+  gates: 3.3,
+  traps: 2.1,
+};
 
 /** Builds the track from y = TRACK_TOP down: sections from `pool` in a seeded order, never the same kind twice in a
     row, until the leader would need about `secs` seconds. Returns { obs, sections: [{kind, top, h}], finish }. */
-export function build(pool, secs, r, lvl) {
+export function build(pool, secs, r, lvl, { death = false, turn = 1 } = {}) {
   let time = 0;
   const obs = [];
   const sections = [];
@@ -209,11 +221,16 @@ export function build(pool, secs, r, lvl) {
     // stop when this section would overshoot the time by more than half of it (always at least one section)
     if (sections.length && time + dt / 2 > secs) break;
     const h = HEIGHT[kind];
-    obs.push(...MAKERS[kind](y, h, r, lvl));
+    obs.push(...MAKERS[kind](y, h, r, lvl, death));
     sections.push({ kind, top: y, h });
     y += h + 160;
     time += dt;
     last = kind;
+  }
+  // the rotation speed setting scales every turning and rocking part (0: nothing turns)
+  for (const o of obs) {
+    if (o.spin) o.spin *= turn;
+    if (o.rock) o.w *= turn;
   }
   obs.sort((a, b) => a.y0 - b.y0);
   return { obs, sections, finish: y + 200 };
@@ -257,8 +274,17 @@ export function place(obs, t, i0 = 0, i1 = obs.length) {
       const dx = (Math.cos(a) * o.len) / 2;
       const dy = (Math.sin(a) * o.len) / 2;
       [o.x1, o.y1, o.x2, o.y2] = [o.x - dx, o.y - dy, o.x + dx, o.y + dy];
-    } else if (o.kind === 'p') {
-      o.P = o.pts.map(([px, py]) => [o.x + px, o.y + py]);
+    } else if (o.kind === 'p' || o.kind === 't') {
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      if (o.kind === 'p') o.P = o.pts.map(([px, py]) => [o.x + px * c - py * s, o.y + px * s + py * c]);
+      else {
+        const P = (o.P ||= new Array(o.pts.length));
+        for (let j = 0; j < o.pts.length; j += 2) {
+          P[j] = o.x + o.pts[j] * c - o.pts[j + 1] * s;
+          P[j + 1] = o.y + o.pts[j] * s + o.pts[j + 1] * c;
+        }
+      }
     }
   }
 }

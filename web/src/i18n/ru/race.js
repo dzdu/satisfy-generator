@@ -23,6 +23,8 @@ export default {
   Balls: 'Шариков',
   Obstacles: 'Препятствия',
   Backdrop: 'Фон сцены',
+  'Rotation speed': 'Скорость вращения',
+  'Death traps': 'Смертельные ловушки',
   'Blue sky': 'Голубое небо',
   Space: 'Космос',
   'Night city': 'Ночной город',
